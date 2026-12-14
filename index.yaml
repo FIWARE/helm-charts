@@ -2911,6 +2911,33 @@ entries:
   consent-facade:
   - apiVersion: v2
     appVersion: 0.4.5
+    created: "2026-12-14T15:26:01.28715972Z"
+    dependencies:
+    - name: common
+      repository: https://fiware.github.io/helm-charts
+      version: 0.1.3
+    description: A Helm chart for running the consent-facade on kubernetes.
+    digest: e15c36d1287001582ff3245564e40bf197bfe1e952997f06c11f128564162197
+    icon: https://fiware.github.io/catalogue/img/fiware.png
+    keywords:
+    - FIWARE
+    - consent-facade
+    - Consent
+    - DSBA
+    - VerifiableCredentials
+    - TMForum
+    kubeVersion: '>= 1.19-0'
+    maintainers:
+    - email: stefan.wiedemann@seamware.com
+      name: wistefan
+    name: consent-facade
+    sources:
+    - https://github.com/wistefan/consent-facade
+    urls:
+    - https://github.com/FIWARE/helm-charts/releases/download/consent-facade-0.2.5/consent-facade-0.2.5.tgz
+    version: 0.2.5
+  - apiVersion: v2
+    appVersion: 0.4.5
     created: "2026-11-23T09:48:43.160043455Z"
     dependencies:
     - name: common
@@ -5710,6 +5737,33 @@ entries:
     - https://github.com/FIWARE/helm-charts/releases/download/dsba-pdp-0.0.1/dsba-pdp-0.0.1.tgz
     version: 0.0.1
   dsc-consent-manager:
+  - apiVersion: v2
+    appVersion: 0.0.3
+    created: "2026-12-14T15:26:01.637663389Z"
+    dependencies:
+    - name: common
+      repository: https://fiware.github.io/helm-charts
+      version: 0.1.3
+    description: A Helm chart for running the dsc-consent-manager, consent lifecycle
+      management as a stateless OAuth2 resource server, on kubernetes.
+    digest: d90fc13747b4fc4de18ade9a0518f002b5f3aa2b1854a9edbbb7801c7ccf84cd
+    home: https://github.com/wistefan/dsc-consent-manager
+    icon: https://fiware.github.io/catalogue/img/fiware.png
+    keywords:
+    - FIWARE
+    - consent-manager
+    - Consent
+    - DSBA
+    kubeVersion: '>= 1.19-0'
+    maintainers:
+    - email: stefan.wiedemann@seamware.com
+      name: wistefan
+    name: dsc-consent-manager
+    sources:
+    - https://github.com/wistefan/dsc-consent-manager
+    urls:
+    - https://github.com/FIWARE/helm-charts/releases/download/dsc-consent-manager-0.1.2/dsc-consent-manager-0.1.2.tgz
+    version: 0.1.2
   - apiVersion: v2
     appVersion: 0.0.3
     created: "2026-11-10T09:01:58.410251469Z"
@@ -14480,6 +14534,31 @@ entries:
   trusted-issuers-list:
   - apiVersion: v2
     appVersion: 0.10.4
+    created: "2026-12-14T15:26:01.908853912Z"
+    dependencies:
+    - name: common
+      repository: https://fiware.github.io/helm-charts
+      version: 0.1.3
+    description: A Helm chart for running the trusted-issuers-list on kubernetes.
+    digest: aeaabedf974ee33931b396b1860c2bc3ab37acce31ba03826a849ed2c44a6c46
+    icon: https://fiware.github.io/catalogue/img/fiware.png
+    keywords:
+    - FIWARE
+    - trusted-issuers-list
+    - DSBA
+    - VerifiableCredentials
+    - IAM
+    maintainers:
+    - email: stefan.wiedemann@seamware.com
+      name: wistefan
+    name: trusted-issuers-list
+    sources:
+    - https://github.com/fiware/trusted-issuers-list
+    urls:
+    - https://github.com/FIWARE/helm-charts/releases/download/trusted-issuers-list-0.20.2/trusted-issuers-list-0.20.2.tgz
+    version: 0.20.2
+  - apiVersion: v2
+    appVersion: 0.10.4
     created: "2026-11-19T10:13:45.078560184Z"
     dependencies:
     - name: common
@@ -17159,4 +17238,4 @@ entries:
     urls:
     - https://github.com/FIWARE/helm-charts/releases/download/vcverifier-2.3.0/vcverifier-2.3.0.tgz
     version: 2.3.0
-generated: "2026-12-14T14:05:36.506723796Z"
+generated: "2026-12-14T15:26:01.910016756Z"
