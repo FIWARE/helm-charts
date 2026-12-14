@@ -234,7 +234,7 @@ Checks before opening:
 - [ ] Warn the maintainer: this releases ~29 charts at once, no precedent in the repo
 
 ## In-flight: schema-registry chart (ticket 213)
-> Temporary section. Step 4 of `IMPLEMENTATION_PLAN.md` deletes it.
+> Temporary section. Step 3 of `IMPLEMENTATION_PLAN.md` deletes it.
 
 New chart `charts/schema-registry` for wistefan/schema-registry, modelled on
 `charts/trusted-issuers-list`. Helper prefix `schemaRegistry.*`.

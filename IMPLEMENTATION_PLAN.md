@@ -118,8 +118,8 @@ Files:
   - `maxRequestSize: ""` (rendered as `MICRONAUT_SERVER_MAX_REQUEST_SIZE` only when set)
   - `database`: `host`, `port`, `name`, `username`, `password`,
     `existingSecret: {enabled: false, name: the-secret, key: password}` (TIL shape)
-  - `additionalEnvVars: []` (list of EnvVar). TIL declares this key twice, `{}` and `[]`.
-    Do not copy that bug.
+  - `additionalEnvVars: []` (list of EnvVar). Declare it once, spelled correctly. TIL has a
+    misspelled, unused `additonalEnvVars: []` and defaults the real key to `{}`; copy neither.
   - `autoscaling: {enabled: false, ...}`. Copy TIL's block so `deployment.yaml` can gate
     `replicas` on it now. Step 2 adds the HPA template.
 - `charts/schema-registry/templates/_helpers.tpl` — thin wrappers mirroring
