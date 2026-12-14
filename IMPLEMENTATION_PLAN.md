@@ -10,11 +10,6 @@ ingress/route. The unauthenticated management API (port 8081) is cluster-interna
 chart ships no Ingress or Route for it, and its Service is `ClusterIP` by default, whatever
 the TSR Service's type.
 
-**AGENTS.md conflict.** Until Step 1 corrects it, the AGENTS.md "In-flight: schema-registry
-chart" section says the management Service is built "via `fiwareCommon.service.tpl`
-`nameOverride`". That is wrong for `common` 0.1.2 (see design decisions). This plan
-supersedes that bullet. Do not use `nameOverride`.
-
 ## Design decisions (apply to every step)
 - **Location / naming:** `charts/schema-registry/`, chart name `schema-registry`, helper
   prefix `schemaRegistry.*` (camelCase, as in `consentManager.*`).
@@ -87,14 +82,6 @@ supersedes that bullet. Do not use `nameOverride`.
 Create the minimal installable chart.
 
 Files:
-- `AGENTS.md`, first, before any chart file: in "In-flight: schema-registry chart", replace
-  the "Two Services" bullet with: the management Service is hand-rolled in TIL
-  `service.yaml` style, named by `schemaRegistry.managementServiceName`
-  (= `fiwareCommon.names.fullname` with `component: management`), selector
-  `fiwareCommon.labels.matchLabels`, own `service.management.{type,port,annotations}`
-  (type `ClusterIP`); `nameOverride` is ignored by `common` 0.1.2 and must not be relied
-  on; no Ingress/Route for management. Keep the `route.tpl` single-port sentence. Skip
-  this if a plan-mode agent has already applied it.
 - `charts/schema-registry/Chart.yaml`, `charts/schema-registry/.gitignore` (see design
   decisions).
 - `charts/schema-registry/values.yaml`. Use TIL's `values.yaml` as the template for layout
@@ -279,9 +266,6 @@ Files:
 - `AGENTS.md`:
   - Add `schema-registry` to the chart list (count 32 total: 31 application + 1 library).
   - Note it in the Pod Scheduling coverage numbers (`deployment.*` prefix).
-  - In Key Conventions, change `service.tpl` (multi-port, `nameOverride`) to say that
-    `nameOverride` is accepted but ignored in `common` 0.1.2, so a second Service needing
-    its own name must be hand-rolled (as `schema-registry`'s management Service is).
   - Delete the "In-flight: schema-registry chart" section.
 - Run `./build.sh`, `./lint.sh` and `./eval.sh` from the repo root. All must pass,
   `schema-registry` included.
