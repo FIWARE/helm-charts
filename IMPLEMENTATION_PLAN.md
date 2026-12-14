@@ -6,8 +6,14 @@ Add a new application chart `charts/schema-registry` for
 `charts/trusted-issuers-list` (TIL) and on the `common`-library conventions in `AGENTS.md`.
 The chart deploys the Micronaut native image `quay.io/seamware/schema-registry:0.0.1`
 against an external PostgreSQL. The read-only TSR API (port 8080) is exposed through
-ingress/route. The unauthenticated management API (port 8081) stays cluster-internal by
-default.
+ingress/route. The unauthenticated management API (port 8081) is cluster-internal only: the
+chart ships no Ingress or Route for it, and its Service is `ClusterIP` by default, whatever
+the TSR Service's type.
+
+**AGENTS.md conflict.** Until Step 1 corrects it, the AGENTS.md "In-flight: schema-registry
+chart" section says the management Service is built "via `fiwareCommon.service.tpl`
+`nameOverride`". That is wrong for `common` 0.1.2 (see design decisions). This plan
+supersedes that bullet. Do not use `nameOverride`.
 
 ## Design decisions (apply to every step)
 - **Location / naming:** `charts/schema-registry/`, chart name `schema-registry`, helper
@@ -39,18 +45,32 @@ default.
     name. Body:
     - `metadata.name`: `schemaRegistry.managementServiceName` (`<fullname>-management`);
       `namespace: {{ $.Release.Namespace | quote }}`;
-      `labels`: `schemaRegistry.labels`; `annotations` from `service.annotations`.
-    - `spec.type`: `.Values.service.type`; one port, `name: http-management`,
-      `port: .Values.service.managementPort`, `targetPort: .Values.managementPort` (8081).
+      `labels`: `schemaRegistry.labels`; `annotations` from `service.management.annotations`.
+    - `spec.type`: `.Values.service.management.type` (default `ClusterIP`); one port,
+      `name: http-management`, `port: .Values.service.management.port`,
+      `targetPort: .Values.managementPort` (8081).
     - `spec.selector`: `fiwareCommon.labels.matchLabels`, the same selector the main Service
       and the Deployment use, so the pods match.
+  - The management Service has its own `service.management.{type,port,annotations}` and
+    never reads `service.type` / `service.annotations`. Switching the TSR Service to
+    `NodePort`/`LoadBalancer` (or adding cloud LB annotations) must not expose the
+    unauthenticated management port. Upstream: "Do not expose the management port to
+    untrusted networks".
   - Do **not** call `fiwareCommon.service.tpl` with `component` for the management Service:
-    it changes the selector labels and the pods would no longer match. `component` is safe
-    on the management Ingress and Route (Step 2): they have no selector, so it only renames
-    them to `<fullname>-management` and adds an `app.kubernetes.io/component` label.
+    it changes the selector labels and the pods would no longer match.
   - Fixing `nameOverride` in `common` needs a new `common` release plus a dependency bump.
     Out of scope for this ticket (it likely affects the scorpio-broker NodePort Services
     too); report it to the maintainer separately.
+- **No management Ingress/Route.** Upstream says "publish only the TSR port through your
+  ingress" and "Anyone who can reach the management port can add revisions to any schema".
+  The ticket does not ask for external management access. Shipping `ingress.management` /
+  `route.management` would put an unauthenticated write API one flag away from the
+  internet. TIL's `ingress-til` is a precedent, but the upstream warning above is explicit
+  and outweighs it. In-cluster seeding goes through the Step 3 hook; operators reach
+  management with `kubectl port-forward svc/<fullname>-management`. If external access is
+  wanted later, a follow-up can add it with `fiwareCommon.ingress.tpl` / `route.tpl` and
+  `component: "management"`, which yields `<fullname>-management` (neither helper has a
+  selector, so `component` only renames the object and adds a label).
 - **Scheduling fields:** canonical `{{- with .Values.deployment.X }}` blocks for
   `priorityClassName`, `topologySpreadConstraints`, `nodeSelector`, `affinity`, `tolerations`,
   ordered as in `charts/trusted-issuers-list/templates/deployment.yaml`. Use the helm-docs
@@ -67,13 +87,23 @@ default.
 Create the minimal installable chart.
 
 Files:
+- `AGENTS.md`, first, before any chart file: in "In-flight: schema-registry chart", replace
+  the "Two Services" bullet with: the management Service is hand-rolled in TIL
+  `service.yaml` style, named by `schemaRegistry.managementServiceName`
+  (= `fiwareCommon.names.fullname` with `component: management`), selector
+  `fiwareCommon.labels.matchLabels`, own `service.management.{type,port,annotations}`
+  (type `ClusterIP`); `nameOverride` is ignored by `common` 0.1.2 and must not be relied
+  on; no Ingress/Route for management. Keep the `route.tpl` single-port sentence. Skip
+  this if a plan-mode agent has already applied it.
 - `charts/schema-registry/Chart.yaml`, `charts/schema-registry/.gitignore` (see design
   decisions).
 - `charts/schema-registry/values.yaml`. Use TIL's `values.yaml` as the template for layout
   and comment style, minus TIL-specific keys (`prometheus`, `config`, `dialect`,
   `persistence`, `tir` ingress/route):
   - `nameOverride`, `fullnameOverride`
-  - `service`: `type: ClusterIP`, `port: 8080`, `managementPort: 8081`, `annotations: {}`
+  - `service`: `type: ClusterIP`, `port: 8080`, `annotations: {}`, and
+    `management: {type: ClusterIP, port: 8081, annotations: {}}`. The `management` comment
+    says the API is unauthenticated and the type should stay `ClusterIP`.
   - `serviceAccount.create: false`
   - `deployment`:
     - `replicaCount`, `revisionHistoryLimit`, `updateStrategy` (RollingUpdate)
@@ -100,8 +130,8 @@ Files:
   - `schemaRegistry.secretName` / `.passwordKey`, with TIL's `existingSecret.enabled` gate,
     via `fiwareCommon.secrets.name` / `.key`, `defaultKey: "password"`
   - `schemaRegistry.managementServiceName` → `fiwareCommon.names.fullname
-    (dict "context" . "component" "management")`, so the hand-rolled Service and the
-    `component`-based management Ingress/Route (Step 2) share one name computation
+    (dict "context" . "component" "management")` (`<fullname>-management`), used by the
+    hand-rolled Service and the Step 3 hook
   - `schemaRegistry.jdbcUrl` → `jdbc:postgresql://<host>:<port>/<name>`
 - `templates/deployment.yaml`:
   - Deployment in TIL style: `namespace: {{ $.Release.Namespace | quote }}`;
@@ -133,6 +163,8 @@ Acceptance:
   the Deployment references `the-secret`/`password`.
 - `--set deployment.priorityClassName=x` renders `priorityClassName: x`.
 - Both Services select the pod labels.
+- `--set service.type=LoadBalancer` leaves the management Service `ClusterIP`, and
+  `service.annotations` do not appear on it.
 - The two Services have distinct `metadata.name`s (`<fullname>` and
   `<fullname>-management`). Lint and kubeconform do not catch duplicates, so check the
   render for repeated kind/name pairs, e.g.
@@ -140,35 +172,27 @@ Acceptance:
   must print nothing.
 
 ### Step 2: Exposure and operations — Ingress, Route, HPA, NOTES.txt
+TSR port only; no management Ingress/Route (see design decisions).
+
 Files:
 - `values.yaml`: add
   - `ingress` (`enabled: false`, `className`, `annotations`, `hosts`, `tls`) and `route`
     (`enabled: false`, `host`, `annotations`, `tls`), in the shapes `fiwareCommon.ingress.tpl`
     / `fiwareCommon.route.tpl` expect. Example host paths: `/trusted-schemas-registry` and
     `/health`.
-  - `ingress.management` / `route.management` sub-blocks, same shape, `enabled: false`. The
-    comment must warn that the management API has no authentication.
   - Complete the `autoscaling` comments if needed (`apiVersion`, `minReplicas`,
     `maxReplicas`, `metrics`).
 - `templates/ingress.yaml`: `fiwareCommon.ingress.tpl` include for the TSR port
   (`servicePort: .Values.service.port`).
-- `templates/ingress-management.yaml`: single `fiwareCommon.ingress.tpl` include with
-  `ingress: .Values.ingress.management`, `component: "management"`,
-  `serviceName: (include "schemaRegistry.managementServiceName" .)` and
-  `servicePort: .Values.service.managementPort`. `component` makes the Ingress name
-  `<fullname>-management`, so it does not collide with the main Ingress.
 - `templates/route.yaml`: `fiwareCommon.route.tpl` include. It targets the single-port main
   Service.
-- `templates/route-management.yaml`: single `fiwareCommon.route.tpl` include with
-  `route: .Values.route.management` and `component: "management"`. The helper uses the
-  component-suffixed fullname for both `metadata.name` and `spec.to.name`, so the Route is
-  named `<fullname>-management` and targets the management Service.
 - `templates/deployment-hpa.yaml`: single `fiwareCommon.hpa.tpl` include, as in TIL.
 - `templates/NOTES.txt`: short notes covering
   - how to reach the TSR API (ingress/route host or `kubectl port-forward` to the main
     Service)
-  - a reminder that management sits on `<fullname>-management:8081` and is
-    unauthenticated
+  - a reminder that management sits on `<fullname>-management:<service.management.port>`,
+    is unauthenticated, is reachable via `kubectl port-forward`, and should be restricted
+    with a NetworkPolicy (upstream advice)
   - a warning when `registry.baseUrl` is empty
 - `Chart.yaml`: add annotation `charts.openshift.io/name: schema-registry`. AGENTS.md
   convention for charts shipping a Route.
@@ -176,39 +200,49 @@ Files:
 Acceptance:
 - Lint and kubeconform pass with defaults.
 - They also pass with `--set ingress.enabled=true --set route.enabled=true
-  --set ingress.management.enabled=true --set route.management.enabled=true
   --set autoscaling.enabled=true`.
-- In that render, all four exposure objects have distinct names, the management
-  Ingress/Route point at `<fullname>-management`, and the Deployment has no `replicas`.
+- In that render, the Ingress backend and the Route `spec.to.name` are the main Service
+  `<fullname>` on the TSR port, nothing targets `<fullname>-management`, the Step 1
+  duplicate kind/name check prints nothing, and the Deployment has no `replicas`.
 
-### Step 3: initData post-install hook — seed schemas through the management API
+### Step 3: initData hook — seed schemas through the management API
 Mirror TIL's `initdata-cm.yaml` and `post-hook-initdata.yaml`.
 
 Files:
 - `values.yaml`: add an `initData` block:
-  - `initEnabled: false`, `hook: post-install`, `backoffLimit: 1`. Not
-    `post-install,post-upgrade` as in TIL: upstream `POST /schema` returns `201` with a new
-    `schemaId` each call, so re-running on upgrade would register duplicates. The `hook`
-    comment must say so.
+  - `initEnabled: false`, `hook: post-install,post-upgrade` (as TIL), `backoffLimit: 1`,
+    `retries`, `retryDelaySeconds`. Upstream derives the schema ID from the content, so
+    re-posting an already seeded schema returns `409`, not a duplicate; the script treats
+    that as success, which makes re-running on upgrade safe and seeds newly added entries.
+    The `hook` comment must say that editing an entry's `schema` registers a *new* schema
+    (new content, new ID), not a revision of the old one; revisions go through
+    `PUT /schema/{schemaId}` by hand.
   - `image` for the curl job (`alpine/curl`, as TIL's hook Job)
-  - `schemas: []`, each entry `{name, schema}`. Add a commented example whose payload matches
-    the upstream `POST /schema` request body: check the upstream README / OpenAPI in
-    wistefan/schema-registry before writing it.
-- `templates/initdata-cm.yaml`: ConfigMap `<fullname>-init-data-cm` with one `<name>.json`
-  per schema and an `entrypoint.sh` that fails loudly instead of TIL's bare `curl` lines:
-  - starts with `set -eu`;
-  - waits for readiness (Flyway may still be migrating when a post-install hook fires):
-    `curl --fail --silent --retry <N> --retry-delay <s> --retry-connrefused
-    ${REGISTRY_HEALTH_URL}`, with the retry count and delay as named values
-    (`initData.retries`, `initData.retryDelaySeconds`);
-  - then per entry `curl --fail --retry <N> --retry-connrefused -X POST
-    ${REGISTRY_HOST}:${REGISTRY_PORT}/schema --header "Content-Type: application/json"
-    -d @/data/<name>.json`.
-  A failed POST then exits non-zero, so `backoffLimit` takes effect.
+  - `schemas: []`, each entry `{name, schema, metadata?}`: `schema` is the JSON Schema
+    object itself, `metadata` an optional list of metadata documents. The chart wraps
+    them into the request body; users never write the wrapper. Add a commented example
+    (upstream README: `{"$schema": "https://json-schema.org/draft/2020-12/schema",
+    "type": "object"}`).
+- `templates/initdata-cm.yaml`: ConfigMap `<fullname>-init-data-cm` with:
+  - one `<name>.json` per entry holding the upstream `POST /schema` body
+    `{"schema": <entry.schema>}`, plus `"metadata": <entry.metadata>` only when the entry
+    has it, rendered with `toJson` of a `dict`;
+  - an `entrypoint.sh` that fails loudly instead of TIL's bare `curl` lines:
+    - starts with `set -eu`;
+    - waits for readiness (Flyway may still be migrating when the hook fires):
+      `curl --fail --silent --retry <N> --retry-delay <s> --retry-connrefused
+      ${REGISTRY_HEALTH_URL}`, with `initData.retries` / `initData.retryDelaySeconds`;
+    - then per entry captures the status instead of using `--fail`:
+      `code=$(curl --silent --output /dev/null --write-out '%{http_code}' --retry <N>
+      --retry-delay <s> --retry-connrefused -X POST ${REGISTRY_HOST}:${REGISTRY_PORT}/schema
+      --header "Content-Type: application/json" -d @/data/<name>.json)`, then
+      `case "$code" in 201|409) ;; *) echo "<name>: HTTP $code" >&2; exit 1 ;; esac`.
+      `409` (already seeded, including by a retried request whose first response was lost)
+      counts as success; anything else exits non-zero, so `backoffLimit` takes effect.
 - `templates/post-hook-initdata.yaml`: Job with `helm.sh/hook: {{ .Values.initData.hook }}`,
   `helm.sh/hook-delete-policy`, and the TIL `backoffLimit`.
   - `REGISTRY_HOST` = `schemaRegistry.managementServiceName`,
-    `REGISTRY_PORT` = `.Values.service.managementPort`,
+    `REGISTRY_PORT` = `.Values.service.management.port`,
     `REGISTRY_HEALTH_URL` = `<fullname>:<service.port>/health` (main Service).
   - Mount the ConfigMap at `/data`.
   - Copy the rest of the Job body from
@@ -218,9 +252,14 @@ Acceptance:
 - Lint and kubeconform pass with defaults: no Job/ConfigMap rendered.
 - They also pass with `--set initData.initEnabled=true` plus one example schema
   (`-f` a small values file under `/tmp`, not committed).
+- The rendered `<name>.json` is `{"schema": {...}}` (with `metadata` only when set in the
+  test values) and is valid JSON (`jq .`).
 - The rendered script POSTs to the management Service and port, starts with `set -eu`,
-  and every `curl` carries `--fail`.
-- The rendered Job's `helm.sh/hook` is `post-install` by default.
+  the health wait carries `--fail`, and each POST accepts exactly `201` and `409`.
+- The script tolerates `409`: run the rendered `entrypoint.sh` twice against a stub that
+  answers `201` then `409` (e.g. a tiny `python3 -m http.server` handler or `nc` loop),
+  and both runs exit 0; a stub answering `500` makes it exit non-zero.
+- The rendered Job's `helm.sh/hook` is `post-install,post-upgrade` by default.
 
 ### Step 4: CI registration, AGENTS.md update and full-repo verification
 Files:
