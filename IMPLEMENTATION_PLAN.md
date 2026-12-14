@@ -32,12 +32,23 @@ default.
     upstream advice not to expose management.
   - Main Service: `fiwareCommon.service.tpl` with one port, `name: http`, `service.port` →
     `.Values.port` (8080).
-  - Management Service: a second `fiwareCommon.service.tpl` call with `nameOverride`
-    `schemaRegistry.managementServiceName` (`<fullname>-management`, `trunc 63 | trimSuffix "-"`),
-    one port, `name: http-management`, `service.managementPort` → `.Values.managementPort`
-    (8081).
-  - Do **not** use `component` for that call: it changes the selector labels and the pods
-    would no longer match.
+  - Management Service: **hand-rolled**, in the style of
+    `charts/trusted-issuers-list/templates/service.yaml`. `fiwareCommon.service.tpl` in
+    `common` 0.1.2 declares `nameOverride` but never applies it: `metadata.name` is always
+    `fiwareCommon.names.fullname`, so a second include would duplicate the main Service's
+    name. Body:
+    - `metadata.name`: `schemaRegistry.managementServiceName` (`<fullname>-management`,
+      `trunc 63 | trimSuffix "-"`); `namespace: {{ $.Release.Namespace | quote }}`;
+      `labels`: `schemaRegistry.labels`; `annotations` from `service.annotations`.
+    - `spec.type`: `.Values.service.type`; one port, `name: http-management`,
+      `port: .Values.service.managementPort`, `targetPort: .Values.managementPort` (8081).
+    - `spec.selector`: `fiwareCommon.labels.matchLabels`, the same selector the main Service
+      and the Deployment use, so the pods match.
+  - Do **not** call `fiwareCommon.service.tpl` with `component` for the management Service:
+    it changes the selector labels and the pods would no longer match.
+  - Fixing `nameOverride` in `common` needs a new `common` release plus a dependency bump.
+    Out of scope for this ticket (it likely affects the scorpio-broker NodePort Services
+    too); report it to the maintainer separately.
 - **Scheduling fields:** canonical `{{- with .Values.deployment.X }}` blocks for
   `priorityClassName`, `topologySpreadConstraints`, `nodeSelector`, `affinity`, `tolerations`,
   ordered as in `charts/trusted-issuers-list/templates/deployment.yaml`. Use the helm-docs
@@ -103,8 +114,8 @@ Files:
     - then `additionalEnvVars`
   - `args` rendered via `{{- with .Values.deployment.args }}`.
   - The scheduling block.
-- `templates/service.yaml`: two `fiwareCommon.service.tpl` includes, separated by `---`
-  (see design decisions).
+- `templates/service.yaml`: the main Service as a single `fiwareCommon.service.tpl`
+  include, then `---`, then the hand-rolled management Service (see design decisions).
 - `templates/secret.yaml`: single `fiwareCommon.secret.tpl` include with TIL's `ternary`
   `existingSecret` handling and `data: {password: .Values.database.password}`.
 - `templates/serviceaccount.yaml`: single `fiwareCommon.serviceAccount.tpl` include.
@@ -118,6 +129,11 @@ Acceptance:
   the Deployment references `the-secret`/`password`.
 - `--set deployment.priorityClassName=x` renders `priorityClassName: x`.
 - Both Services select the pod labels.
+- The two Services have distinct `metadata.name`s (`<fullname>` and
+  `<fullname>-management`). Lint and kubeconform do not catch duplicates, so check the
+  render for repeated kind/name pairs, e.g.
+  `helm template rel charts/schema-registry | grep -A2 '^kind:' | grep -E '^kind:|^  name:' | paste - - | sort | uniq -d`
+  must print nothing.
 
 ### Step 2: Exposure and operations — Ingress, Route, HPA, NOTES.txt
 Files:
@@ -132,12 +148,12 @@ Files:
     `maxReplicas`, `metrics`).
 - `templates/ingress.yaml`: `fiwareCommon.ingress.tpl` include for the TSR port
   (`servicePort: .Values.service.port`).
-- `templates/ingress-management.yaml`: management Ingress gated on
-  `.Values.ingress.management.enabled`. Use `fiwareCommon.ingress.tpl` with
-  `serviceName: schemaRegistry.managementServiceName` and
-  `servicePort: .Values.service.managementPort`. If the generated Ingress name collides
-  with the main one, write a hand-rolled TIL-style body (`ingress-til.yaml`) named
-  `<fullname>-management`.
+- `templates/ingress-management.yaml`: hand-rolled TIL-style Ingress
+  (`charts/trusted-issuers-list/templates/ingress-til.yaml` pattern) named
+  `<fullname>-management`, gated on `.Values.ingress.management.enabled`. Backend:
+  `schemaRegistry.managementServiceName` / `.Values.service.managementPort`. Do not use
+  `fiwareCommon.ingress.tpl` here: it always names the Ingress `<fullname>` and has no name
+  override, so it would collide with the main Ingress.
 - `templates/route.yaml`: `fiwareCommon.route.tpl` include. It targets the single-port main
   Service.
 - `templates/route-management.yaml`: hand-rolled TIL-style Route (`route-til.yaml` pattern)
@@ -197,6 +213,9 @@ Files:
 - `AGENTS.md`:
   - Add `schema-registry` to the chart list (count 32 total: 31 application + 1 library).
   - Note it in the Pod Scheduling coverage numbers (`deployment.*` prefix).
+  - In Key Conventions, change `service.tpl` (multi-port, `nameOverride`) to say that
+    `nameOverride` is accepted but ignored in `common` 0.1.2, so a second Service needing
+    its own name must be hand-rolled (as `schema-registry`'s management Service is).
   - Delete the "In-flight: schema-registry chart" section.
 - Run `./build.sh`, `./lint.sh` and `./eval.sh` from the repo root. All must pass,
   `schema-registry` included.
