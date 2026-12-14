@@ -231,3 +231,20 @@ Checks before opening:
 - [x] `./lint.sh` and `./eval.sh` pass
 - [x] Leave `Chart.yaml` versions and `README.md` to the `chart-version` job
 - [ ] Warn the maintainer: this releases ~29 charts at once, no precedent in the repo
+
+## In-flight: schema-registry chart (ticket 213)
+> Temporary section. Step 4 of `IMPLEMENTATION_PLAN.md` deletes it.
+
+New chart `charts/schema-registry` for wistefan/schema-registry, modelled on
+`charts/trusted-issuers-list`. Helper prefix `schemaRegistry.*`.
+- Image `quay.io/seamware/schema-registry`, `appVersion: 0.0.1`. Micronaut native image.
+- Port 8080 serves the TSR v3 API (`/trusted-schemas-registry/v3`, `/health`). Port 8081
+  serves the management API (`/schema`), which has NO auth.
+- External PostgreSQL is required, migrated by Flyway at startup. Env vars:
+  `DATASOURCES_DEFAULT_URL/USERNAME/PASSWORD`, `REGISTRY_BASE_URL`,
+  `REGISTRY_MANAGEMENT_PORT`, `MICRONAUT_SERVER_PORT`, `MICRONAUT_SERVER_MAX_REQUEST_SIZE`.
+- Two Services: main `<fullname>` (8080 only) and `<fullname>-management` (8081, via
+  `fiwareCommon.service.tpl` `nameOverride`, never `component`, which would change the
+  selector). `fiwareCommon.route.tpl` sets no `spec.port`, so the main Service must stay
+  single-port.
+- Default DB values are placeholders so `./eval.sh` renders with defaults. Never `required`.
