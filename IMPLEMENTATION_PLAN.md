@@ -67,10 +67,12 @@ TSR API only.
     `servicePort: .Values.service.management.port`. Name and backend:
     `<fullname>-management`. The helper has no selector, so `component` only renames the
     object and adds a label.
-  - Both default to `enabled: false`. Upstream warns that "Anyone who can reach the
-    management port can add revisions to any schema", so the `ingress.management` values
-    comment and NOTES say to protect it (auth or IP-allowlist annotations of the ingress
-    controller, TLS).
+  - Both default to `enabled: false`. Upstream warns: "Anyone who can reach the management
+    port can add revisions to any schema (which changes what `GET /schemas/{schemaId}`
+    returns) or delete a schema with its whole history." Every warning text the chart ships
+    (`service.management` and `ingress.management` values comments, NOTES) names both
+    risks, writes **and** deletion with data loss, and says to protect it (auth or
+    IP-allowlist annotations of the ingress controller, TLS).
   - The Route stays TSR-only (`route`, targeting `<fullname>`); no management Route was
     requested.
 - **Scheduling fields:** canonical `{{- with .Values.deployment.X }}` blocks for
@@ -97,7 +99,8 @@ Files:
   - `nameOverride`, `fullnameOverride`
   - `service`: `type: ClusterIP`, `port: 8080`, `annotations: {}`, and
     `management: {type: ClusterIP, port: 8081, annotations: {}}`. The `management` comment
-    says the API is unauthenticated and the type should stay `ClusterIP`.
+    says the API is unauthenticated (anyone reaching it can rewrite or delete any schema
+    with its whole history) and the type should stay `ClusterIP`.
   - `serviceAccount.create: false`
   - `deployment`:
     - `replicaCount`, `revisionHistoryLimit`, `updateStrategy` (RollingUpdate)
@@ -174,7 +177,8 @@ Files:
   - `ingress.tsr` and `ingress.management`, each `{enabled: false, className, annotations,
     hosts, tls}` in the shape `fiwareCommon.ingress.tpl` expects. Example paths:
     `/trusted-schemas-registry` and `/health` for `tsr`, `/schema` for `management`. The
-    `management` comment says the API is unauthenticated and must be protected.
+    `management` comment says the API is unauthenticated, lets anyone reaching it rewrite or
+    delete any schema with its whole history, and must be protected.
   - `route` (`enabled: false`, `host`, `annotations`, `tls`) in the shape
     `fiwareCommon.route.tpl` expects.
   - Complete the `autoscaling` comments if needed (`apiVersion`, `minReplicas`,
@@ -191,10 +195,12 @@ Files:
   - how to reach the TSR API (ingress/route host or `kubectl port-forward` to the main
     Service)
   - a reminder that management sits on `<fullname>-management:<service.management.port>`,
-    is unauthenticated, is reachable via `kubectl port-forward`, and should be restricted
-    with a NetworkPolicy (upstream advice); Step 3 extends this line for the init-data Job
+    is unauthenticated (writes and deletes), is reachable via `kubectl port-forward`, and
+    should be restricted with a NetworkPolicy (upstream advice); Step 3 extends this line
+    for the init-data Job
   - when `ingress.management.enabled`, a warning that the unauthenticated management API
-    is now published and must be protected at the ingress
+    is now published, that anyone reaching it can rewrite or delete any schema with its
+    whole history, and that it must be protected at the ingress
   - a warning when `registry.baseUrl` is empty
 - `Chart.yaml`: add annotation `charts.openshift.io/name: schema-registry`. AGENTS.md
   convention for charts shipping a Route.
