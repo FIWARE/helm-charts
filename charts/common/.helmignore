@@ -1,0 +1,29 @@
+# Patterns to ignore when building packages.
+# This supports shell glob matching, relative path matching, and
+# negation (prefixed with !). Only one pattern per line.
+.DS_Store
+# Common VCS dirs
+.git/
+.gitignore
+.bzr/
+.bzrignore
+.hg/
+.hgignore
+.svn/
+# Common backup files
+*.swp
+*.bak
+*.tmp
+*.orig
+*~
+# Various IDEs
+.project
+.idea/
+*.tmproj
+.vscode/
+# Development-only fixture: a consumer chart that renders the library's
+# helpers and diffs them against golden files (see scripts/test-common.sh).
+# It is exercised from the source tree in CI, never deployed, and carries a
+# `file://..` dependency that only resolves inside this repository — so it
+# must not travel inside the packaged chart.
+tests/
