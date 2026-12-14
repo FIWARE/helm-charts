@@ -5,10 +5,11 @@ Add a new application chart `charts/schema-registry` for
 [wistefan/schema-registry](https://github.com/wistefan/schema-registry). It is modelled on
 `charts/trusted-issuers-list` (TIL) and on the `common`-library conventions in `AGENTS.md`.
 The chart deploys the Micronaut native image `quay.io/seamware/schema-registry:0.0.1`
-against an external PostgreSQL. The read-only TSR API (port 8080) is exposed through
-ingress/route. The unauthenticated management API (port 8081) is cluster-internal only: the
-chart ships no Ingress or Route for it, and its Service is `ClusterIP` by default, whatever
-the TSR Service's type.
+against an external PostgreSQL. Each API gets its own Ingress, enabled independently:
+`ingress.tsr` for the read-only TSR API (port 8080) and `ingress.management` for the
+unauthenticated management API (port 8081). Both are off by default. The management Service
+is `ClusterIP` by default, whatever the TSR Service's type. The OpenShift Route covers the
+TSR API only.
 
 ## Design decisions (apply to every step)
 - **Location / naming:** `charts/schema-registry/`, chart name `schema-registry`, helper
@@ -29,8 +30,8 @@ the TSR Service's type.
   `./eval.sh`. Do **not** use `required` on DB values.
 - **Two Services, not one multi-port Service.**
   - `fiwareCommon.route.tpl` emits no `spec.port`, so a two-port Service would make the
-    Route's target port ambiguous. Keeping 8081 off the main Service also matches the
-    upstream advice not to expose management.
+    Route's target port ambiguous. Keeping 8081 off the main Service also lets the management
+    Service keep its own type and annotations.
   - Main Service: `fiwareCommon.service.tpl` with one port, `name: http`, `service.port` →
     `.Values.port` (8080).
   - Management Service: **hand-rolled**, in the style of
@@ -56,16 +57,22 @@ the TSR Service's type.
   - Fixing `nameOverride` in `common` needs a new `common` release plus a dependency bump.
     Out of scope for this ticket (it likely affects the scorpio-broker NodePort Services
     too); report it to the maintainer separately.
-- **No management Ingress/Route.** Upstream says "publish only the TSR port through your
-  ingress" and "Anyone who can reach the management port can add revisions to any schema".
-  The ticket does not ask for external management access. Shipping `ingress.management` /
-  `route.management` would put an unauthenticated write API one flag away from the
-  internet. TIL's `ingress-til` is a precedent, but the upstream warning above is explicit
-  and outweighs it. In-cluster seeding goes through the Step 3 hook; operators reach
-  management with `kubectl port-forward svc/<fullname>-management`. If external access is
-  wanted later, a follow-up can add it with `fiwareCommon.ingress.tpl` / `route.tpl` and
-  `component: "management"`, which yields `<fullname>-management` (neither helper has a
-  selector, so `component` only renames the object and adds a label).
+- **Two Ingresses, individually enabled** (maintainer decision on PR #26), in the
+  `ingress.<name>.{enabled,className,annotations,hosts,tls}` shape of TIL's
+  `ingress.til` / `ingress.tir`:
+  - `ingress.tsr` → `templates/ingress.yaml`: `fiwareCommon.ingress.tpl` with
+    `servicePort: .Values.service.port`. Name and backend: `<fullname>`.
+  - `ingress.management` → `templates/ingress-management.yaml`: `fiwareCommon.ingress.tpl`
+    with `component: "management"`, `serviceName: schemaRegistry.managementServiceName`,
+    `servicePort: .Values.service.management.port`. Name and backend:
+    `<fullname>-management`. The helper has no selector, so `component` only renames the
+    object and adds a label.
+  - Both default to `enabled: false`. Upstream warns that "Anyone who can reach the
+    management port can add revisions to any schema", so the `ingress.management` values
+    comment and NOTES say to protect it (auth or IP-allowlist annotations of the ingress
+    controller, TLS).
+  - The Route stays TSR-only (`route`, targeting `<fullname>`); no management Route was
+    requested.
 - **Scheduling fields:** canonical `{{- with .Values.deployment.X }}` blocks for
   `priorityClassName`, `topologySpreadConstraints`, `nodeSelector`, `affinity`, `tolerations`,
   ordered as in `charts/trusted-issuers-list/templates/deployment.yaml`. Use the helm-docs
@@ -159,18 +166,24 @@ Acceptance:
   must print nothing.
 
 ### Step 2: Exposure and operations — Ingress, Route, HPA, NOTES.txt
-TSR port only; no management Ingress/Route (see design decisions).
+Two individually enabled Ingresses (TSR, management); Route for TSR only (see design
+decisions).
 
 Files:
 - `values.yaml`: add
-  - `ingress` (`enabled: false`, `className`, `annotations`, `hosts`, `tls`) and `route`
-    (`enabled: false`, `host`, `annotations`, `tls`), in the shapes `fiwareCommon.ingress.tpl`
-    / `fiwareCommon.route.tpl` expect. Example host paths: `/trusted-schemas-registry` and
-    `/health`.
+  - `ingress.tsr` and `ingress.management`, each `{enabled: false, className, annotations,
+    hosts, tls}` in the shape `fiwareCommon.ingress.tpl` expects. Example paths:
+    `/trusted-schemas-registry` and `/health` for `tsr`, `/schema` for `management`. The
+    `management` comment says the API is unauthenticated and must be protected.
+  - `route` (`enabled: false`, `host`, `annotations`, `tls`) in the shape
+    `fiwareCommon.route.tpl` expects.
   - Complete the `autoscaling` comments if needed (`apiVersion`, `minReplicas`,
     `maxReplicas`, `metrics`).
-- `templates/ingress.yaml`: `fiwareCommon.ingress.tpl` include for the TSR port
-  (`servicePort: .Values.service.port`).
+- `templates/ingress.yaml`: `fiwareCommon.ingress.tpl` include with `ingress:
+  .Values.ingress.tsr`, `servicePort: .Values.service.port`.
+- `templates/ingress-management.yaml`: `fiwareCommon.ingress.tpl` include with `ingress:
+  .Values.ingress.management`, `component: "management"`, `serviceName:
+  schemaRegistry.managementServiceName`, `servicePort: .Values.service.management.port`.
 - `templates/route.yaml`: `fiwareCommon.route.tpl` include. It targets the single-port main
   Service.
 - `templates/deployment-hpa.yaml`: single `fiwareCommon.hpa.tpl` include, as in TIL.
@@ -180,17 +193,26 @@ Files:
   - a reminder that management sits on `<fullname>-management:<service.management.port>`,
     is unauthenticated, is reachable via `kubectl port-forward`, and should be restricted
     with a NetworkPolicy (upstream advice); Step 3 extends this line for the init-data Job
+  - when `ingress.management.enabled`, a warning that the unauthenticated management API
+    is now published and must be protected at the ingress
   - a warning when `registry.baseUrl` is empty
 - `Chart.yaml`: add annotation `charts.openshift.io/name: schema-registry`. AGENTS.md
   convention for charts shipping a Route.
 
 Acceptance:
 - Lint and kubeconform pass with defaults.
-- They also pass with `--set ingress.enabled=true --set route.enabled=true
-  --set autoscaling.enabled=true`.
-- In that render, the Ingress backend and the Route `spec.to.name` are the main Service
-  `<fullname>` on the TSR port, nothing targets `<fullname>-management`, the Step 1
-  duplicate kind/name check prints nothing, and the Deployment has no `replicas`.
+- They also pass with `--set ingress.tsr.enabled=true --set ingress.management.enabled=true
+  --set route.enabled=true --set autoscaling.enabled=true` (plus one host per Ingress).
+- In that render:
+  - Ingress `<fullname>` backs onto Service `<fullname>`, port `service.port`.
+  - Ingress `<fullname>-management` backs onto Service `<fullname>-management`, port
+    `service.management.port`.
+  - The Route `spec.to.name` is `<fullname>`.
+  - The Step 1 duplicate kind/name check prints nothing, and the Deployment has no
+    `replicas`.
+- Each Ingress renders alone: enabling only `ingress.tsr` renders one Ingress
+  (`<fullname>`), enabling only `ingress.management` renders one Ingress
+  (`<fullname>-management`).
 
 ### Step 3: initData hook — seed schemas through the management API
 Mirror TIL's `initdata-cm.yaml` and `post-hook-initdata.yaml`.

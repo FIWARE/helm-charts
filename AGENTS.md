@@ -250,6 +250,8 @@ New chart `charts/schema-registry` for wistefan/schema-registry, modelled on
   `schemaRegistry.managementServiceName` (= `fiwareCommon.names.fullname` with
   `component: management`), selector `fiwareCommon.labels.matchLabels`, own values
   `service.management.{type: ClusterIP, port: 8081, annotations}`.
-- `nameOverride` is ignored by `common` 0.1.2 and must not be relied on. No Ingress/Route
-  for management.
+- `nameOverride` is ignored by `common` 0.1.2 and must not be relied on.
+- Two individually enabled Ingresses via `fiwareCommon.ingress.tpl`: `ingress.tsr`
+  (`<fullname>`) and `ingress.management` (`component: management`, backend
+  `<fullname>-management`). Route is TSR-only.
 - Default DB values are placeholders so `./eval.sh` renders with defaults. Never `required`.
