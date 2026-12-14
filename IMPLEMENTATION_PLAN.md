@@ -75,6 +75,8 @@ TSR API only.
     IP-allowlist annotations of the ingress controller, TLS).
   - The Route stays TSR-only (`route`, targeting `<fullname>`); no management Route was
     requested.
+- **No schema seeding** (maintainer decision on PR #26): no `initData` hook, ConfigMap or
+  Job. Schemas are added through the management API after install.
 - **Scheduling fields:** canonical `{{- with .Values.deployment.X }}` blocks for
   `priorityClassName`, `topologySpreadConstraints`, `nodeSelector`, `affinity`, `tolerations`,
   ordered as in `charts/trusted-issuers-list/templates/deployment.yaml`. Use the helm-docs
@@ -95,7 +97,7 @@ Files:
   decisions).
 - `charts/schema-registry/values.yaml`. Use TIL's `values.yaml` as the template for layout
   and comment style, minus TIL-specific keys (`prometheus`, `config`, `dialect`,
-  `persistence`, `tir` ingress/route):
+  `persistence`, `initData`, `tir` ingress/route):
   - `nameOverride`, `fullnameOverride`
   - `service`: `type: ClusterIP`, `port: 8080`, `annotations: {}`, and
     `management: {type: ClusterIP, port: 8081, annotations: {}}`. The `management` comment
@@ -128,7 +130,7 @@ Files:
     via `fiwareCommon.secrets.name` / `.key`, `defaultKey: "password"`
   - `schemaRegistry.managementServiceName` → `fiwareCommon.names.fullname
     (dict "context" . "component" "management")` (`<fullname>-management`), used by the
-    hand-rolled Service and the Step 3 hook
+    hand-rolled Service and the management Ingress
   - `schemaRegistry.jdbcUrl` → `jdbc:postgresql://<host>:<port>/<name>`
 - `templates/deployment.yaml`:
   - Deployment in TIL style: `namespace: {{ $.Release.Namespace | quote }}`;
@@ -196,8 +198,7 @@ Files:
     Service)
   - a reminder that management sits on `<fullname>-management:<service.management.port>`,
     is unauthenticated (writes and deletes), is reachable via `kubectl port-forward`, and
-    should be restricted with a NetworkPolicy (upstream advice); Step 3 extends this line
-    for the init-data Job
+    should be restricted with a NetworkPolicy (upstream advice)
   - when `ingress.management.enabled`, a warning that the unauthenticated management API
     is now published, that anyone reaching it can rewrite or delete any schema with its
     whole history, and that it must be protected at the ingress
@@ -220,73 +221,7 @@ Acceptance:
   (`<fullname>`), enabling only `ingress.management` renders one Ingress
   (`<fullname>-management`).
 
-### Step 3: initData hook — seed schemas through the management API
-Mirror TIL's `initdata-cm.yaml` and `post-hook-initdata.yaml`.
-
-Files:
-- `values.yaml`: add an `initData` block:
-  - `initEnabled: false`, `hook: post-install,post-upgrade` (as TIL), `backoffLimit: 1`,
-    `retries`, `retryDelaySeconds`. Upstream derives the schema ID from the content, so
-    re-posting an already seeded schema returns `409`, not a duplicate; the script treats
-    that as success, which makes re-running on upgrade safe and seeds newly added entries.
-    The `hook` comment must say that editing an entry's `schema` registers a *new* schema
-    (new content, new ID), not a revision of the old one; revisions go through
-    `PUT /schema/{schemaId}` by hand.
-  - `image` for the curl job (`alpine/curl`, as TIL's hook Job)
-  - `schemas: []`, each entry `{name, schema, metadata?}`: `schema` is the JSON Schema
-    object itself, `metadata` an optional list of metadata documents. The chart wraps
-    them into the request body; users never write the wrapper. Add a commented example
-    (upstream README: `{"$schema": "https://json-schema.org/draft/2020-12/schema",
-    "type": "object"}`).
-- `templates/initdata-cm.yaml`: ConfigMap `<fullname>-init-data-cm` with:
-  - one `<name>.json` per entry holding the upstream `POST /schema` body
-    `{"schema": <entry.schema>}`, plus `"metadata": <entry.metadata>` only when the entry
-    has it, rendered with `toJson` of a `dict`;
-  - an `entrypoint.sh` that fails loudly instead of TIL's bare `curl` lines:
-    - starts with `set -eu`;
-    - waits for readiness (Flyway may still be migrating when the hook fires):
-      `curl --fail --silent --retry <N> --retry-delay <s> --retry-connrefused
-      ${REGISTRY_HEALTH_URL}`, with `initData.retries` / `initData.retryDelaySeconds`;
-    - then per entry captures the status instead of using `--fail`:
-      `code=$(curl --silent --output /dev/null --write-out '%{http_code}' --retry <N>
-      --retry-delay <s> --retry-connrefused -X POST ${REGISTRY_HOST}:${REGISTRY_PORT}/schema
-      --header "Content-Type: application/json" -d @/data/<name>.json)`, then
-      `case "$code" in 201|409) ;; *) echo "<name>: HTTP $code" >&2; exit 1 ;; esac`.
-      `409` (already seeded, including by a retried request whose first response was lost)
-      counts as success; anything else exits non-zero, so `backoffLimit` takes effect.
-- `templates/post-hook-initdata.yaml`: Job with `helm.sh/hook: {{ .Values.initData.hook }}`,
-  `helm.sh/hook-delete-policy`, and the TIL `backoffLimit`.
-  - `REGISTRY_HOST` = `schemaRegistry.managementServiceName`,
-    `REGISTRY_PORT` = `.Values.service.management.port`,
-    `REGISTRY_HEALTH_URL` = `<fullname>:<service.port>/health` (main Service).
-  - Mount the ConfigMap at `/data`.
-  - Pod template labels (TIL's Job pod has none): `app.kubernetes.io/instance:
-    {{ .Release.Name }}` and `app.kubernetes.io/component: init-data`, so a NetworkPolicy
-    on the management port can admit the Job. Not `fiwareCommon.labels.matchLabels`: that
-    is the Services' selector, and they would route traffic to the Job pod.
-  - Copy the rest of the Job body from
-    `charts/trusted-issuers-list/templates/post-hook-initdata.yaml`, swapping helper names.
-- `templates/NOTES.txt`: when `initData.initEnabled` is true, the management NetworkPolicy
-  line adds that the policy must admit pods labelled `app.kubernetes.io/component:
-  init-data`, or the post-install/post-upgrade hook fails and with it every `helm upgrade`.
-
-Acceptance:
-- Lint and kubeconform pass with defaults: no Job/ConfigMap rendered.
-- They also pass with `--set initData.initEnabled=true` plus one example schema
-  (`-f` a small values file under `/tmp`, not committed).
-- The rendered `<name>.json` is `{"schema": {...}}` (with `metadata` only when set in the
-  test values) and is valid JSON (`jq .`).
-- The rendered script POSTs to the management Service and port, starts with `set -eu`,
-  the health wait carries `--fail`, and each POST accepts exactly `201` and `409`.
-- The script tolerates `409`: run the rendered `entrypoint.sh` twice against a stub that
-  answers `201` then `409` (e.g. a tiny `python3 -m http.server` handler or `nc` loop),
-  and both runs exit 0; a stub answering `500` makes it exit non-zero.
-- The rendered Job's `helm.sh/hook` is `post-install,post-upgrade` by default.
-- The Job's pod template carries `app.kubernetes.io/component: init-data` and not
-  `app.kubernetes.io/name`, so neither Service selector matches it; with
-  `initData.initEnabled=true` NOTES names that label.
-
-### Step 4: CI registration, AGENTS.md update and full-repo verification
+### Step 3: CI registration, AGENTS.md update and full-repo verification
 Files:
 - `.github/workflows/check-chart-updates.yml`: add `schema-registry` to the matrix,
   alphabetically. The job warns and skips when upstream has no GitHub release yet, so
