@@ -192,7 +192,7 @@ Files:
     Service)
   - a reminder that management sits on `<fullname>-management:<service.management.port>`,
     is unauthenticated, is reachable via `kubectl port-forward`, and should be restricted
-    with a NetworkPolicy (upstream advice)
+    with a NetworkPolicy (upstream advice); Step 3 extends this line for the init-data Job
   - a warning when `registry.baseUrl` is empty
 - `Chart.yaml`: add annotation `charts.openshift.io/name: schema-registry`. AGENTS.md
   convention for charts shipping a Route.
@@ -245,8 +245,15 @@ Files:
     `REGISTRY_PORT` = `.Values.service.management.port`,
     `REGISTRY_HEALTH_URL` = `<fullname>:<service.port>/health` (main Service).
   - Mount the ConfigMap at `/data`.
+  - Pod template labels (TIL's Job pod has none): `app.kubernetes.io/instance:
+    {{ .Release.Name }}` and `app.kubernetes.io/component: init-data`, so a NetworkPolicy
+    on the management port can admit the Job. Not `fiwareCommon.labels.matchLabels`: that
+    is the Services' selector, and they would route traffic to the Job pod.
   - Copy the rest of the Job body from
     `charts/trusted-issuers-list/templates/post-hook-initdata.yaml`, swapping helper names.
+- `templates/NOTES.txt`: when `initData.initEnabled` is true, the management NetworkPolicy
+  line adds that the policy must admit pods labelled `app.kubernetes.io/component:
+  init-data`, or the post-install/post-upgrade hook fails and with it every `helm upgrade`.
 
 Acceptance:
 - Lint and kubeconform pass with defaults: no Job/ConfigMap rendered.
@@ -260,6 +267,9 @@ Acceptance:
   answers `201` then `409` (e.g. a tiny `python3 -m http.server` handler or `nc` loop),
   and both runs exit 0; a stub answering `500` makes it exit non-zero.
 - The rendered Job's `helm.sh/hook` is `post-install,post-upgrade` by default.
+- The Job's pod template carries `app.kubernetes.io/component: init-data` and not
+  `app.kubernetes.io/name`, so neither Service selector matches it; with
+  `initData.initEnabled=true` NOTES names that label.
 
 ### Step 4: CI registration, AGENTS.md update and full-repo verification
 Files:
