@@ -132,7 +132,9 @@ registry:
   # -- public base url of the registry, used to build the links it returns. Recommended in production.
   baseUrl: ""
 
-# -- maximum request size accepted by the server, e.g. 10MB. Server default if empty.
+# -- maximum request size accepted by the server, e.g. 2MB. Upstream default (1MB) if empty.
+# Keep it well below the heap (64MB by default): a parsed request takes several times its size.
+# Raising it may need a larger heap via deployment.args, e.g. -Xmx256m.
 maxRequestSize: ""
 
 ## database configuration. An external PostgreSQL is required, its schema is migrated at startup.
