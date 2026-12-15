@@ -15,4 +15,7 @@ maintainers:
 dependencies:
   - name: common
     repository: "file://.."
-    version: "0.1.2"
+    # Local path dependency: always resolves to the sibling `common`
+    # source whatever its version. A loose constraint keeps the fixture
+    # from breaking every time `common` is version-bumped.
+    version: ">=0.1.0"
