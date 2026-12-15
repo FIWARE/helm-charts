@@ -1,0 +1,28 @@
+{{- include "fiwareCommon.service.tpl" (dict
+      "context" $
+      "service" .Values.service
+      "ports"   (list (dict
+                        "name"       "http"
+                        "port"       .Values.service.port
+                        "targetPort" .Values.port))) }}
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: {{ include "schemaRegistry.managementServiceName" . }}
+  namespace: {{ $.Release.Namespace | quote }}
+  {{- with .Values.service.management.annotations }}
+  annotations:
+    {{- toYaml . | nindent 4 }}
+  {{- end }}
+  labels:
+    {{- include "schemaRegistry.labels" . | nindent 4 }}
+spec:
+  type: {{ .Values.service.management.type }}
+  ports:
+    - port: {{ .Values.service.management.port }}
+      targetPort: {{ .Values.managementPort }}
+      protocol: TCP
+      name: http-management
+  selector:
+    {{- include "fiwareCommon.labels.matchLabels" . | nindent 4 }}
