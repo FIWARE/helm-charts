@@ -31,6 +31,65 @@ serviceAccount:
   # -- specifies if the account should be created
   create: false
 
+## ingress configuration, one ingress per API, each enabled individually
+ingress:
+  # -- ingress for the read-only TSR API
+  tsr:
+    # -- should there be an ingress to connect the TSR API with the public internet
+    enabled: false
+    # -- ingress class name to be used
+    className: ""
+    # -- annotations to be added to the ingress
+    annotations: {}
+      ## example annotations, allowing cert-manager to automatically create tls-certs and forcing everything to use ssl.
+      # kubernetes.io/tls-acme: "true"
+      # ingress.kubernetes.io/ssl-redirect: "true"
+    # -- hosts to be used, each with a list of paths
+    hosts: []
+      # - host: tsr.127.0.0.1.nip.io
+      #   paths:
+      #     - /trusted-schemas-registry
+      #     - /health
+    # -- tls configuration
+    tls: []
+      # - secretName: tsr-tls
+      #   hosts:
+      #     - tsr.127.0.0.1.nip.io
+  # -- ingress for the management API. It has NO authentication: anyone reaching it can add revisions to (rewrite)
+  # any schema or delete a schema with its whole history. Only enable it with protection at the ingress
+  # (auth or IP-allowlist annotations of the ingress controller) and TLS.
+  management:
+    # -- should there be an ingress to publish the unauthenticated management API
+    enabled: false
+    # -- ingress class name to be used
+    className: ""
+    # -- annotations to be added to the ingress, e.g. auth or IP-allowlist annotations of the ingress controller
+    annotations: {}
+      # nginx.ingress.kubernetes.io/whitelist-source-range: "10.0.0.0/8"
+      # nginx.ingress.kubernetes.io/auth-type: basic
+      # nginx.ingress.kubernetes.io/auth-secret: schema-registry-management-auth
+    # -- hosts to be used, each with a list of paths
+    hosts: []
+      # - host: tsr-management.127.0.0.1.nip.io
+      #   paths:
+      #     - /schema
+    # -- tls configuration
+    tls: []
+      # - secretName: tsr-management-tls
+      #   hosts:
+      #     - tsr-management.127.0.0.1.nip.io
+
+## configuration of an OpenShift route for the TSR API. The management API is not exposed by a route.
+route:
+  # -- should a route be created
+  enabled: false
+  # -- annotations to be added to the route
+  annotations: {}
+  # -- host to be used, OpenShift generates one if empty
+  host: ""
+  # -- tls configuration, e.g. termination: edge
+  tls: {}
+
 ## deployment specific configuration
 deployment:
   # -- initial number of target replications, can be different if autoscaling is enabled
