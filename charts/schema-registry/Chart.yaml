@@ -4,6 +4,8 @@ version: 0.0.1
 appVersion: 0.0.1
 description: A Helm chart for running the schema-registry (Trusted Schemas Registry) on kubernetes.
 icon: https://fiware.github.io/catalogue/img/fiware.png
+annotations:
+  charts.openshift.io/name: schema-registry
 keywords:
   - FIWARE
   - schema-registry

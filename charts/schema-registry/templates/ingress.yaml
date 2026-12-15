@@ -1,0 +1,4 @@
+{{- include "fiwareCommon.ingress.tpl" (dict
+      "context"     $
+      "ingress"     .Values.ingress.tsr
+      "servicePort" .Values.service.port) }}
