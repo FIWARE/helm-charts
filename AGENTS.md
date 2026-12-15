@@ -80,8 +80,9 @@ helm template charts/<chart> | kubeconform -strict -ignore-missing-schemas
 - Migrated charts depend on `common` (`version: "0.1.2"`, repo
   `https://fiware.github.io/helm-charts`). Its helpers are prefixed `fiwareCommon.*`
   (`names.{name,fullname,chart}`, `labels.{standard,matchLabels}`, `serviceAccount.{name,tpl}`,
-  `secrets.name`, `images.{image,pullPolicy,pullSecrets}`, `service.tpl` (multi-port,
-  `nameOverride`), `ingress.tpl`, `route.tpl`, `hpa.tpl` (takes a `metrics` list),
+  `secrets.name`, `images.{image,pullPolicy,pullSecrets}`, `service.tpl` (multi-port;
+  `nameOverride` accepted but ignored in 0.1.2, so a second Service needing its own name
+  is hand-rolled), `ingress.tpl`, `route.tpl`, `hpa.tpl` (takes a `metrics` list),
   `secret.tpl`). Chart `_helpers.tpl` keeps thin `<chart>.*` wrappers over them; standard
   templates are a single `include` each. Reference: `charts/consent-manager/templates/`.
 - Doc-comment density: one `{{/* ... */}}` block above each `define` in `_helpers.tpl`
@@ -231,3 +232,26 @@ Checks before opening:
 - [x] `./lint.sh` and `./eval.sh` pass
 - [x] Leave `Chart.yaml` versions and `README.md` to the `chart-version` job
 - [ ] Warn the maintainer: this releases ~29 charts at once, no precedent in the repo
+
+## In-flight: schema-registry chart (ticket 213)
+> Temporary section. Step 3 of `IMPLEMENTATION_PLAN.md` deletes it.
+
+New chart `charts/schema-registry` for wistefan/schema-registry, modelled on
+`charts/trusted-issuers-list`. Helper prefix `schemaRegistry.*`.
+- Image `quay.io/seamware/schema-registry`, `appVersion: 0.0.1`. Micronaut native image.
+- Port 8080 serves the TSR v3 API (`/trusted-schemas-registry/v3`, `/health`). Port 8081
+  serves the management API (`/schema`), which has NO auth.
+- External PostgreSQL is required, migrated by Flyway at startup. Env vars:
+  `DATASOURCES_DEFAULT_URL/USERNAME/PASSWORD`, `REGISTRY_BASE_URL`,
+  `REGISTRY_MANAGEMENT_PORT`, `MICRONAUT_SERVER_PORT`, `MICRONAUT_SERVER_MAX_REQUEST_SIZE`.
+- Main Service `<fullname>`, 8080 only, via `fiwareCommon.service.tpl`.
+  `fiwareCommon.route.tpl` sets no `spec.port`, so it must stay single-port.
+- Management Service: hand-rolled in TIL `service.yaml` style, named by
+  `schemaRegistry.managementServiceName` (= `fiwareCommon.names.fullname` with
+  `component: management`), selector `fiwareCommon.labels.matchLabels`, own values
+  `service.management.{type: ClusterIP, port: 8081, annotations}`.
+- `nameOverride` is ignored by `common` 0.1.2 and must not be relied on.
+- Two individually enabled Ingresses via `fiwareCommon.ingress.tpl`: `ingress.tsr`
+  (`<fullname>`) and `ingress.management` (`component: management`, backend
+  `<fullname>-management`). Route is TSR-only.
+- Default DB values are placeholders so `./eval.sh` renders with defaults. Never `required`.

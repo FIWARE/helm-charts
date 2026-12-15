@@ -1,0 +1,6 @@
+{{- include "fiwareCommon.ingress.tpl" (dict
+      "context"     $
+      "ingress"     .Values.ingress.management
+      "component"   "management"
+      "serviceName" (include "schemaRegistry.managementServiceName" .)
+      "servicePort" .Values.service.management.port) }}

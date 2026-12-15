@@ -1,0 +1,4 @@
+# Helm dependency artefacts produced by
+#   helm dependency update charts/schema-registry
+Chart.lock
+charts/
