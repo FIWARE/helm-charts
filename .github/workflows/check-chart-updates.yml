@@ -25,6 +25,7 @@ jobs:
           - fdsc-edc
           - odrl-pap
           - onboarding-portal
+          - schema-registry
           - tm-forum-api
           - trusted-issuers-list
           - trusted-issuers-registry

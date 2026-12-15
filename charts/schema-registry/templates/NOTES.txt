@@ -1,0 +1,37 @@
+{{- $fullName := include "schemaRegistry.fullname" . -}}
+{{- $managementName := include "schemaRegistry.managementServiceName" . -}}
+The TSR API (/trusted-schemas-registry/v3, /health) is available inside the cluster at:
+  http://{{ $fullName }}.{{ .Release.Namespace }}:{{ .Values.service.port }}
+{{- if .Values.ingress.tsr.enabled }}
+
+It is available externally at the following hosts:
+{{- range .Values.ingress.tsr.hosts }}
+  - {{ .host }}
+{{- end }}
+{{- end }}
+{{- if .Values.route.enabled }}
+
+It is available externally through the OpenShift route {{ $fullName }}{{ with .Values.route.host }} at {{ . }}{{ end }}.
+{{- end }}
+
+To reach it from your machine:
+  kubectl --namespace {{ .Release.Namespace }} port-forward svc/{{ $fullName }} {{ .Values.service.port }}:{{ .Values.service.port }}
+
+The management API (/schema) is served by {{ $managementName }}:{{ .Values.service.management.port }}.
+It has NO authentication: anyone who can reach it can add revisions to (rewrite) any schema or
+delete a schema with its whole history. Restrict access to it, e.g. with a NetworkPolicy. To use it:
+  kubectl --namespace {{ .Release.Namespace }} port-forward svc/{{ $managementName }} {{ .Values.service.management.port }}:{{ .Values.service.management.port }}
+{{- if .Values.ingress.management.enabled }}
+
+WARNING: ingress.management is enabled, the unauthenticated management API is published at:
+{{- range .Values.ingress.management.hosts }}
+  - {{ .host }}
+{{- end }}
+Anyone who can reach it can rewrite or delete any schema with its whole history. Protect it at the
+ingress (auth or IP-allowlist annotations of your ingress controller) and serve it over TLS.
+{{- end }}
+{{- if not .Values.registry.baseUrl }}
+
+WARNING: registry.baseUrl is not set, the links returned by the registry may not resolve for
+external clients. Set it to the public base url in production.
+{{- end }}
