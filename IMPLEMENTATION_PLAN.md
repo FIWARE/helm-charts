@@ -226,7 +226,8 @@ Files:
 - `.github/workflows/check-chart-updates.yml`: add `schema-registry` to the matrix,
   alphabetically. The job warns and skips when upstream has no GitHub release yet, so
   adding it is safe.
-- `AGENTS.md`:
+- `AGENTS.md` (step agents must not edit it; a plan-mode agent applies this on the plan
+  branch, requested via `[plan-update]`):
   - Add `schema-registry` to the chart list (count 32 total: 31 application + 1 library).
   - Note it in the Pod Scheduling coverage numbers (`deployment.*` prefix).
   - Delete the "In-flight: schema-registry chart" section.
