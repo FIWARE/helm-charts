@@ -150,7 +150,7 @@ Unset keys are skipped so the app default applies; `false` is rendered. Takes th
 */}}
 {{- define "tmforum.accessPolicy.env" -}}
 {{- $accessPolicy := .Values.defaultConfig.accessPolicy | default dict -}}
-{{- if $accessPolicy.enabled -}}
+{{- if eq (toString $accessPolicy.enabled) "true" -}}
 {{- $envNames := dict
   "mode" "ACCESS_POLICY_MODE"
   "defaultDecision" "ACCESS_POLICY_DEFAULT_DECISION"
