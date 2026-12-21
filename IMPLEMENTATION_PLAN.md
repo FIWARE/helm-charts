@@ -183,7 +183,8 @@ Files: `charts/tm-forum-api/README.md.gotmpl` (only if it has a hand-written sec
      `GENERAL_REPLACE_ON_UPDATE="false"` and `MICRONAUT_ENVIRONMENTS=in-memory,scorpio`, and no
      `JAVA_TOOL_OPTIONS`. `additionalEnvVars` is left at its chart default.
   3. `./lint.sh` and `./eval.sh` pass (run `./build.sh` first if dependencies are missing).
-- `AGENTS.md`: delete the "In-flight: TMForum access-policy values (ticket 218)" section.
+- `AGENTS.md`: delete the "In-flight: TMForum access-policy values (ticket 218)" section. Step agents
+  may not edit `AGENTS.md`, so this is handed to a plan-mode agent (flagged in the final Taiga comment).
 - The PR body and the final Taiga comment must list the external follow-ups that are not done
   here: (a) merge and release FIWARE/helm-charts `chore/update-odrl-pap-2.0.1` (odrl-pap 2.11.9,
   appVersion 2.0.1); (b) a `decentralized-iam` release that depends on odrl-pap >= 2.11.9; (c) the
