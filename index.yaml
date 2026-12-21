@@ -9418,6 +9418,32 @@ entries:
     version: 0.0.1
   odrl-pap:
   - apiVersion: v2
+    appVersion: 2.0.1
+    created: "2026-12-21T12:36:01.128770444Z"
+    dependencies:
+    - name: common
+      repository: https://fiware.github.io/helm-charts
+      version: 0.1.2
+    description: A Helm chart for running the odrl-pap on kubernetes.
+    digest: 071a51d9750c14ac6272eabb7b74cc11ea187fdecceb2abed39d3b43e92ee4d6
+    icon: https://fiware.github.io/catalogue/img/fiware.png
+    keywords:
+    - FIWARE
+    - Data Space Connector
+    - DSBA
+    - Authorization
+    - ODRL
+    kubeVersion: '>= 1.19-0'
+    maintainers:
+    - email: stefan.wiedemann@seamware.com
+      name: Stefan Wiedemann
+    name: odrl-pap
+    sources:
+    - https://github.com/wistefan/odrl-pap
+    urls:
+    - https://github.com/FIWARE/helm-charts/releases/download/odrl-pap-2.11.9/odrl-pap-2.11.9.tgz
+    version: 2.11.9
+  - apiVersion: v2
     appVersion: 1.9.3
     created: "2026-11-23T09:48:29.491457239Z"
     dependencies:
@@ -17297,4 +17323,4 @@ entries:
     urls:
     - https://github.com/FIWARE/helm-charts/releases/download/vcverifier-2.3.0/vcverifier-2.3.0.tgz
     version: 2.3.0
-generated: "2026-12-21T10:38:34.335090461Z"
+generated: "2026-12-21T12:36:01.129421811Z"
