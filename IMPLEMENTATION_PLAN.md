@@ -162,5 +162,7 @@ Turn the Step 2 checks into a repeatable script, following the `scripts/test-com
 - `AGENTS.md`: delete the "In-flight: TMForum storage backend (ticket 220)" section. Add a couple
   of durable bullets to "tm-forum-api specifics": the `storageBackend`/`postgresql` keys, the
   helpers and `scripts/test-tm-forum-api.sh`.
+  _Deferred:_ step agents must not edit `AGENTS.md` (it is the cached system-prompt prefix). The step-4
+  PR leaves it untouched; a plan-mode agent applies this edit on the plan branch.
 - Acceptance: `./lint.sh`, `./eval.sh` and `scripts/test-tm-forum-api.sh` pass. The README values
   table lists the new keys.
