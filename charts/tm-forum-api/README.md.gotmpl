@@ -79,6 +79,52 @@ In split mode the UI only finds the APIs at the base paths of the all-in-one: th
 (`/tmf-api/partyRoleManagement/v4`) differs from it (`/tmf-api/partyRole/v4`), and `document-management` is not
 deployed, so both show up as unreachable.
 
+## Storage backend
+
+tmforum-api 3.x stores its entities in exactly one backend, named through `defaultConfig.storageBackend`:
+
+| `storageBackend` | Stores in |
+|---|---|
+| `postgresql` | an external PostgreSQL database, configured in `defaultConfig.postgresql` |
+| `orion-ld` | an Orion-LD broker at `defaultConfig.ngsiLd.url` |
+| `scorpio` | a Scorpio broker at `defaultConfig.ngsiLd.url` |
+
+Set it when running 3.x. It is empty by default, and then nothing storage-related is rendered, so existing
+releases are unchanged. With no backend named and an `ngsiLd.url` other than `http://localhost:1026` (the shipped
+default is `http://context-broker:1026`), 3.x aborts at startup.
+
+PostgreSQL. The chart does not deploy the database. The password, and optionally the user, is read from an existing
+Secret:
+
+```yaml
+defaultConfig:
+  storageBackend: postgresql
+  postgresql:
+    host: postgres.db.svc.cluster.local
+    database: tmforum
+    user: tmforum
+    existingSecret: tmforum-postgres   # key `password`, see passwordKey / userKey
+```
+
+With `postgresql`, the `ngsiLd` settings and `health.broker` are ignored: none of the `MICRONAUT_HTTP_SERVICES_*`
+or `ENDPOINTS_HEALTH_BROKER_*` variables is rendered. Unset keys of `postgresql` keep the app default.
+
+NGSI-LD, e.g. Scorpio:
+
+```yaml
+defaultConfig:
+  storageBackend: scorpio
+  ngsiLd:
+    url: http://scorpio:9090
+```
+
+Every entry of `apis[]` can set its own `storageBackend`. Its `postgresql` block is merged over
+`defaultConfig.postgresql`, so e.g. only `database` can differ per API. The all-in-one uses `defaultConfig` only.
+
+`defaultConfig.environments` still exists for other Micronaut environments. Rendering fails if it names a backend
+other than `storageBackend`. Naming the same one is harmless. Do not set `POSTGRES_*` in `additionalEnvVars` as
+well: a duplicate env name breaks the upgrade patch.
+
 ## Access policy
 
 tmforum-api 3.1 can check every request against a policy decision point (e.g. the `odrl-pap` chart).
@@ -87,9 +133,8 @@ unset are not rendered, so the app default applies:
 
 ```yaml
 defaultConfig:
-  # tmforum-api 3.x needs the backend environment named
-  environments:
-    - scorpio
+  # tmforum-api 3.x needs the storage backend named
+  storageBackend: scorpio
   accessPolicy:
     enabled: true
     pdp:

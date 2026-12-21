@@ -2,6 +2,27 @@
 
 ## 0.21.0
 
+- New `defaultConfig.storageBackend` selects the storage backend of tmforum-api 3.x: `postgresql`, `orion-ld` or
+  `scorpio`. It is added to `MICRONAUT_ENVIRONMENTS` after the cache environment, e.g. `in-memory,postgresql`.
+  Empty by default, which renders exactly as 0.20.1. 3.x aborts at startup when no backend is named and
+  `ngsiLd.url` is not `http://localhost:1026`, so set it when running 3.x.
+- New `defaultConfig.postgresql` block for an external database (the chart deploys none): `host`, `port`,
+  `database`, `user`, `pool.*` and `statementTimeout` render the matching `POSTGRES_*` variables; unset keys keep the
+  app default. `POSTGRES_PASSWORD`, and `POSTGRES_USER` if `userKey` is set, come from `existingSecret` via
+  `secretKeyRef`. Without `existingSecret` no password is rendered.
+- Per-API override: `apis[].storageBackend` replaces the default, `apis[].postgresql` is merged over
+  `defaultConfig.postgresql`. The all-in-one uses `defaultConfig` only.
+- With `storageBackend: postgresql`, the NGSI-LD connection variables (`MICRONAUT_HTTP_SERVICES_READ_TIMEOUT`,
+  `MICRONAUT_HTTP_SERVICES_NGSI_*`) and the `health.broker` variables are no longer rendered.
+- Rendering fails on an unknown `storageBackend`, when `defaultConfig.environments` names a different backend than
+  `storageBackend` (naming the same one is deduplicated), and when `postgresql.userKey` is set without
+  `existingSecret`.
+- Migration: replace `environments: [<backend>]` with `storageBackend: <backend>`, and move any `POSTGRES_*` set
+  in `additionalEnvVars` to `defaultConfig.postgresql`. A duplicate env name breaks the strategic-merge patch on
+  upgrade.
+
+## 0.20.1
+
 - `defaultConfig.replaceOnUpdate: false` is now rendered as `GENERAL_REPLACE_ON_UPDATE=false` instead of being
   dropped, so the `application-scorpio.yaml` profile default can be overridden. Unset still renders nothing.
 - `prometheus.enabled: false` (in `defaultConfig` or per entry of `apis[]`) now renders
