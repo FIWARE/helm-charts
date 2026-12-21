@@ -188,7 +188,7 @@ defaultConfig:
   prometheus:
     # -- path to get the metrics from
     path: /prometheus
-    # -- should it be enabled; `false` also renders MICRONAUT_METRICS_ENABLED=false
+    # -- should it be enabled; `false` also renders MICRONAUT_METRICS_ENABLED=false (do not also set that variable in additionalEnvVars)
     enabled: true
 
   # --  ngsi-ld broker connection information
@@ -202,7 +202,7 @@ defaultConfig:
 
   # -- Name of the response header the target NGSI-LD broker uses to report the total number of entities matching a query. Default NGSILD-Results-Count
   countHeader:
-  # -- When true, updateDomainEntity uses batchEntityUpsert replace (read-merge-write) instead of PATCH /attrs. Required for Scorpio 6.x which appends to array attributes on PATCH. Unset keeps the app/profile default; `false` is rendered too (needed on Scorpio < 6 with `application-scorpio.yaml`)
+  # -- When true, updateDomainEntity uses batchEntityUpsert replace (read-merge-write) instead of PATCH /attrs. Required for Scorpio 6.x which appends to array attributes on PATCH. Unset keeps the app/profile default; `false` is rendered too (needed on Scorpio < 6 with `application-scorpio.yaml`). Do not also set GENERAL_REPLACE_ON_UPDATE in additionalEnvVars
   replaceOnUpdate:
 ## configuration for the k8s service to access tmforum
 service:
