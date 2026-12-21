@@ -7,6 +7,8 @@ defaultConfig:
     database: tmforum
     existingSecret: tmforum-postgres
     passwordKey: password
+    # userKey must win over user: POSTGRES_USER is rendered once, from the Secret
+    user: tmforum
     userKey: username
     pool:
       initialSize: 5

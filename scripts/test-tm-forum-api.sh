@@ -28,7 +28,7 @@ readonly ALL_DEPLOYMENTS="*"
 
 # Each row: fixture (without -values.yaml) | Deployment name without DEPLOYMENT_PREFIX, or
 # ALL_DEPLOYMENTS | check | argument.
-#   env   NAME=VALUE  every selected Deployment has env NAME with VALUE exactly as rendered;
+#   env   NAME=VALUE  every selected Deployment has env NAME exactly once, with VALUE as rendered;
 #                     a Secret reference reads `secretKeyRef:<secret>/<key>`.
 #   noenv NAME        no selected Deployment has env NAME.
 readonly EXPECTATIONS=(
@@ -116,10 +116,11 @@ trap 'rm -rf "${WORK_DIR}"' EXIT
 failures=0
 fail() { log_fail "$*"; failures=$((failures + 1)); }
 
-# Prints the Deployments of a rendered manifest, all of them or only the one named $2.
+# Prints the Deployments of a rendered manifest, all of them or only the one named $2, each
+# preceded by a `---` line.
 select_deployments() {
     awk -v wanted="$2" -v all="${ALL_DEPLOYMENTS}" '
-        function flush() { if (is_deployment && (wanted == all || name == wanted)) printf "%s", doc }
+        function flush() { if (is_deployment && (wanted == all || name == wanted)) printf "---\n%s", doc }
         /^---/ { flush(); doc = ""; is_deployment = 0; name = ""; next }
         /^kind: Deployment$/ { is_deployment = 1 }
         /^  name: / && name == "" { name = $2 }
@@ -129,9 +130,10 @@ select_deployments() {
 }
 
 # Flattens every env entry of the input into NAME=VALUE lines, VALUE as rendered. Entries read
-# from a Secret become NAME=secretKeyRef:<secret>/<key>.
+# from a Secret become NAME=secretKeyRef:<secret>/<key>. `---` document separators pass through.
 flatten_env() {
     awk '
+        /^---$/ { print; pending = ""; from = 0; next }
         /^[[:space:]]*- name: / { pending = $3; from = 0; next }
         pending != "" && /^[[:space:]]*value: / {
             sub(/^[[:space:]]*value: /, ""); print pending "=" $0; pending = ""; next
@@ -154,17 +156,19 @@ check_expectation() {
 
     local selected="${WORK_DIR}/selected.yaml"
     select_deployments "${rendered}" "${selector}" > "${selected}"
-    local deployment_count
-    deployment_count="$(grep -c '^kind: Deployment$' "${selected}" || true)"
-    if [[ "${deployment_count}" -eq 0 ]]; then
-        return 1
-    fi
+    grep -q '^kind: Deployment$' "${selected}" || return 1
 
     local env_name="${argument%%=*}"
     case "${check}" in
         env)
-            # Every selected Deployment must carry the entry exactly once.
-            [[ "$(flatten_env < "${selected}" | grep -cxF -- "${argument}" || true)" -eq "${deployment_count}" ]]
+            # Every selected Deployment must carry env NAME exactly once, with exactly VALUE.
+            flatten_env < "${selected}" | awk -v prefix="${env_name}=" -v wanted="${argument}" '
+                /^---$/ { docs++; next }
+                index($0, prefix) == 1 { named[docs]++; if ($0 == wanted) matched[docs]++ }
+                END {
+                    for (i = 1; i <= docs; i++) if (named[i] != 1 || matched[i] != 1) exit 1
+                }
+            '
             ;;
         noenv)
             # Not a pipe: grep -q exiting early would SIGPIPE awk and, with pipefail, invert the result.
