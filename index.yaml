@@ -6895,6 +6895,30 @@ entries:
     version: 0.0.1
   fdsc-edc:
   - apiVersion: v2
+    appVersion: 2.2.0
+    created: "2026-12-21T13:25:36.947077516Z"
+    dependencies:
+    - name: common
+      repository: https://fiware.github.io/helm-charts
+      version: 0.1.2
+    description: A Helm chart for running the fdsc-edc on kubernetes.
+    digest: e1985c234a477ef1ae5efa7760b6d5e21c451f34aa4c33a7528a4d5018737057
+    icon: https://fiware.github.io/catalogue/img/fiware.png
+    keywords:
+    - fiware
+    - data-space-connector
+    - dataspace
+    - dataspace-protocol
+    maintainers:
+    - email: stefan.wiedemann@seamware.org
+      name: wistefan
+    name: fdsc-edc
+    sources:
+    - https://github.com/SEAMWARE/fdsc-edc
+    urls:
+    - https://github.com/FIWARE/helm-charts/releases/download/fdsc-edc-0.7.12/fdsc-edc-0.7.12.tgz
+    version: 0.7.12
+  - apiVersion: v2
     appVersion: 2.1.1
     created: "2026-11-26T12:51:31.734843345Z"
     dependencies:
@@ -17353,4 +17377,4 @@ entries:
     urls:
     - https://github.com/FIWARE/helm-charts/releases/download/vcverifier-2.3.0/vcverifier-2.3.0.tgz
     version: 2.3.0
-generated: "2026-12-21T12:43:28.32787395Z"
+generated: "2026-12-21T13:25:36.94884174Z"
