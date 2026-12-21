@@ -1,0 +1,20 @@
+# PostgreSQL backend with every connection key set; the broker health check must be dropped.
+defaultConfig:
+  storageBackend: postgresql
+  postgresql:
+    host: postgres.db.svc.cluster.local
+    port: 5432
+    database: tmforum
+    existingSecret: tmforum-postgres
+    passwordKey: password
+    userKey: username
+    pool:
+      initialSize: 5
+      maxSize: 20
+      maxAcquireTime: PT10S
+      maxCreateConnectionTime: PT5S
+    # large enough that a float formatting bug would render 1e+06
+    statementTimeout: 1000000
+health:
+  broker:
+    enabled: true

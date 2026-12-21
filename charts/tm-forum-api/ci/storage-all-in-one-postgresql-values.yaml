@@ -1,0 +1,9 @@
+# All-in-one Deployment on PostgreSQL.
+allInOne:
+  enabled: true
+defaultConfig:
+  storageBackend: postgresql
+  postgresql:
+    host: postgres.db.svc.cluster.local
+    database: tmforum
+    existingSecret: tmforum-postgres

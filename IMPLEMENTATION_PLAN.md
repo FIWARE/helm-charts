@@ -126,7 +126,7 @@ Turn the Step 2 checks into a repeatable script, following the `scripts/test-com
   there.
 - `charts/tm-forum-api/.helmignore` (new): the standard `helm create` patterns plus `ci/`, so the
   fixtures stay out of the chart tarball published to GitHub Pages and quay.io.
-- `scripts/test-tm-forum-api.sh`: run `helm dependency build`, then render each valid fixture
+- `scripts/test-tm-forum-api.sh`: run `helm dependency update` (`Chart.lock` is gitignored, so `build` cannot resolve the HTTP repo), then render each valid fixture
   and assert with `grep` (no extra tools) that the expected env names/values are present and the
   NGSI/broker-health ones are absent on postgres. Run each valid render through kubeconform if it
   is on `PATH`. Drive the three failure cases from the script with `--set`
