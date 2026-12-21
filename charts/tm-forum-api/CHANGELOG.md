@@ -12,9 +12,14 @@
   chart picks (`redis` or `in-memory`), e.g. `environments: [scorpio]` renders `in-memory,scorpio`. Duplicates are
   dropped. Needed for tmforum-api 3.x, which aborts startup when broker settings are set and no backend environment
   is named.
-- Migration: if you set `GENERAL_REPLACE_ON_UPDATE` or `MICRONAUT_METRICS_ENABLED` through `additionalEnvVars`, remove
-  it there and use `defaultConfig.replaceOnUpdate` / `prometheus.enabled` instead. Otherwise the container gets the
-  variable twice, which the API server warns about and which can break the strategic-merge patch on upgrade.
+- New `defaultConfig.accessPolicy` block for the tmforum-api 3.1 access-policy filter. With `enabled: true` it renders
+  `ACCESS_POLICY_ENABLED="true"` plus one `ACCESS_POLICY_*` variable per set key (`mode`, `defaultDecision`,
+  `legacyBindings`, `pdp.*`, `jwt.*`, `audit.*`); unset keys keep the app default, `false` is rendered. Off by
+  default, so nothing changes for existing releases.
+- Migration: if you set `GENERAL_REPLACE_ON_UPDATE`, `MICRONAUT_METRICS_ENABLED` or `ACCESS_POLICY_*` through
+  `additionalEnvVars`, remove it there and use `defaultConfig.replaceOnUpdate` / `prometheus.enabled` /
+  `accessPolicy` instead. Otherwise the container gets the variable twice, which the API server warns about and
+  which can break the strategic-merge patch on upgrade.
 
 ## 0.18.0
 
