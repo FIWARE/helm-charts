@@ -1,6 +1,6 @@
 # tm-forum-api
 
-![Version: 0.20.0](https://img.shields.io/badge/Version-0.20.0-informational?style=flat-square) ![AppVersion: 3.1.0](https://img.shields.io/badge/AppVersion-3.1.0-informational?style=flat-square)
+![Version: 0.20.1](https://img.shields.io/badge/Version-0.20.1-informational?style=flat-square) ![AppVersion: 3.1.0](https://img.shields.io/badge/AppVersion-3.1.0-informational?style=flat-square)
 A Helm chart for running the FIWARE TMForum-APIs
 
 ## Maintainers
@@ -84,6 +84,28 @@ In split mode the UI only finds the APIs at the base paths of the all-in-one: th
 (`/tmf-api/partyRoleManagement/v4`) differs from it (`/tmf-api/partyRole/v4`), and `document-management` is not
 deployed, so both show up as unreachable.
 
+## Access policy
+
+tmforum-api 3.1 can check every request against a policy decision point (e.g. the `odrl-pap` chart).
+`defaultConfig.accessPolicy` renders its `ACCESS_POLICY_*` settings for every API and the all-in-one. Keys left
+unset are not rendered, so the app default applies:
+
+```yaml
+defaultConfig:
+  # tmforum-api 3.x needs the backend environment named
+  environments:
+    - scorpio
+  accessPolicy:
+    enabled: true
+    pdp:
+      url: http://odrl-pap:8080
+    jwt:
+      jwksUri: http://verifier:3000/.well-known/jwks
+```
+
+Settings the block does not cover can come from a ConfigMap or Secret through `defaultConfig.envFrom`. Do not set
+`ACCESS_POLICY_*` in `additionalEnvVars` as well: a duplicate env name breaks the upgrade patch.
+
 ## Source Code
 
 * <https://github.com/FIWARE/tmforum-api>
@@ -123,6 +145,19 @@ deployed, so both show up as unreachable.
 | autoscaling.maxReplicas | int | `10` | maximum number of running pods |
 | autoscaling.metrics | list | `[]` | metrics to react on |
 | autoscaling.minReplicas | int | `1` | minimum number of running pods |
+| defaultConfig.accessPolicy.audit.enabled | string | `nil` | log the policy decisions (app default `false`); `false` is rendered too |
+| defaultConfig.accessPolicy.audit.listDetail | string | `nil` | `summary`, `denied` or `all` (app default `summary`) |
+| defaultConfig.accessPolicy.defaultDecision | string | `nil` | decision when no policy applies, `allow` or `deny` (app default `allow`) |
+| defaultConfig.accessPolicy.enabled | bool | `false` | enable the access-policy filter; nothing is rendered while false |
+| defaultConfig.accessPolicy.jwt.audience | string | `""` | expected token audience |
+| defaultConfig.accessPolicy.jwt.identityClaim | string | `nil` | claim identifying the caller (app default `verifiableCredential.issuer`) |
+| defaultConfig.accessPolicy.jwt.issuer | string | `""` | expected token issuer |
+| defaultConfig.accessPolicy.jwt.jwksUri | string | `""` | uri of the jwks to verify the token with |
+| defaultConfig.accessPolicy.legacyBindings | string | `nil` | keep the legacy policy bindings (app default `true`); `false` is rendered too |
+| defaultConfig.accessPolicy.mode | string | `nil` | `enforce` or `observe` (app default `enforce`) |
+| defaultConfig.accessPolicy.pdp.path | string | `nil` | path of the decision endpoint (app default `/validate`) |
+| defaultConfig.accessPolicy.pdp.timeout | string | `nil` | timeout for the pdp request (app default `2s`) |
+| defaultConfig.accessPolicy.pdp.url | string | `""` | url of the policy decision point |
 | defaultConfig.additionalAnnotations | object | `{}` | additional annotations for the deployment, if required |
 | defaultConfig.additionalEnvVars | list | `[{"name":"API_EXTENSION_ENABLED","value":"true"}]` | a list of additional env vars to be set, check the tm-forum api docu for all available options |
 | defaultConfig.additionalLabels | object | `{}` | additional labels for the deployment, if required |
@@ -139,6 +174,8 @@ deployed, so both show up as unreachable.
 | defaultConfig.contextUrl | string | `"https://smartdatamodels.org/context.jsonld"` | default context to be used when contacting the context broker |
 | defaultConfig.countHeader | string | `nil` | Name of the response header the target NGSI-LD broker uses to report the total number of entities matching a query. Default NGSILD-Results-Count |
 | defaultConfig.endpointsPort | int | `9090` | metrics and health port |
+| defaultConfig.envFrom | list | `[]` | configMapRef/secretRef sources for the tmforum container, e.g. further ACCESS_POLICY_* keys from a ConfigMap owned by an umbrella chart. Explicit env entries win on name clashes, so chart-rendered settings override these |
+| defaultConfig.environments | list | `[]` | Additional Micronaut environments, appended after the cache environment the chart picks (`redis` or `in-memory`), e.g. `scorpio`, `orion-ld` or `postgresql`. tmforum-api 3.x aborts startup when broker settings are configured and no backend environment is named |
 | defaultConfig.image | object | `{"pullPolicy":"IfNotPresent","repository":"quay.io/fiware","tag":""}` | configuration to be used for the image of the container |
 | defaultConfig.image.pullPolicy | string | `"IfNotPresent"` | pull policy to be used |
 | defaultConfig.image.repository | string | `"quay.io/fiware"` | repository to get the container from |
@@ -158,7 +195,7 @@ deployed, so both show up as unreachable.
 | defaultConfig.port | int | `8080` | port to be used for the app |
 | defaultConfig.priorityClassName | string | `""` | priority class to be assigned to the pods ref: https://kubernetes.io/docs/concepts/scheduling-eviction/pod-priority-preemption/ |
 | defaultConfig.prometheus | object | `{"enabled":true,"path":"/prometheus"}` | configuration for proemtheus metrics |
-| defaultConfig.prometheus.enabled | bool | `true` | should it be enabled |
+| defaultConfig.prometheus.enabled | bool | `true` | should it be enabled; `false` also renders MICRONAUT_METRICS_ENABLED=false (do not also set that variable in additionalEnvVars) |
 | defaultConfig.prometheus.path | string | `"/prometheus"` | path to get the metrics from |
 | defaultConfig.readinessProbe.failureThreshold | int | `3` |  |
 | defaultConfig.readinessProbe.initialDelaySeconds | int | `30` |  |
@@ -166,7 +203,7 @@ deployed, so both show up as unreachable.
 | defaultConfig.readinessProbe.readinessPath | string | `"/health/readiness"` | path to be used for the health check |
 | defaultConfig.readinessProbe.successThreshold | int | `1` |  |
 | defaultConfig.readinessProbe.timeoutSeconds | int | `30` |  |
-| defaultConfig.replaceOnUpdate | string | `nil` | When true, updateDomainEntity uses batchEntityUpsert replace (read-merge-write) instead of PATCH /attrs. Required for Scorpio 6.x which appends to array attributes on PATCH. Default false |
+| defaultConfig.replaceOnUpdate | string | `nil` | When true, updateDomainEntity uses batchEntityUpsert replace (read-merge-write) instead of PATCH /attrs. Required for Scorpio 6.x which appends to array attributes on PATCH. Unset keeps the app/profile default; `false` is rendered too (needed on Scorpio < 6 with `application-scorpio.yaml`). Do not also set GENERAL_REPLACE_ON_UPDATE in additionalEnvVars |
 | defaultConfig.replicaCount | int | `1` | initial number of target replications, can be different if autoscaling is enabled |
 | defaultConfig.resources | object | `{}` | tmforum resource requests and limits, we leave the default empty to make that a concious choice by the user. for the autoscaling to make sense, you should configure this. |
 | defaultConfig.revisionHistoryLimit | int | `3` | number of old replicas to be retained |

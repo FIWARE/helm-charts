@@ -1,5 +1,28 @@
 # tm-forum-api changelog
 
+## 0.21.0
+
+- `defaultConfig.replaceOnUpdate: false` is now rendered as `GENERAL_REPLACE_ON_UPDATE=false` instead of being
+  dropped, so the `application-scorpio.yaml` profile default can be overridden. Unset still renders nothing.
+- `prometheus.enabled: false` (in `defaultConfig` or per entry of `apis[]`) now renders
+  `MICRONAUT_METRICS_ENABLED=false` and actually disables metrics; before, the variable was dropped and metrics
+  stayed on. A per-API `prometheus` block without `enabled` (or `path`) falls back to `defaultConfig.prometheus`,
+  for both the env var and the `prometheus.io/scrape` / `prometheus.io/path` pod annotations, so they always agree.
+- New `defaultConfig.environments` list, appended to `MICRONAUT_ENVIRONMENTS` after the cache environment the
+  chart picks (`redis` or `in-memory`), e.g. `environments: [scorpio]` renders `in-memory,scorpio`. Duplicates are
+  dropped. Needed for tmforum-api 3.x, which aborts startup when broker settings are set and no backend environment
+  is named.
+- New `defaultConfig.accessPolicy` block for the tmforum-api 3.1 access-policy filter. With `enabled: true` it renders
+  `ACCESS_POLICY_ENABLED="true"` plus one `ACCESS_POLICY_*` variable per set key (`mode`, `defaultDecision`,
+  `legacyBindings`, `pdp.*`, `jwt.*`, `audit.*`); unset keys keep the app default, `false` is rendered. Off by
+  default, so nothing changes for existing releases.
+- New `defaultConfig.envFrom` list (per entry of `apis[]` too), rendered as `envFrom` on the tmforum container, so
+  an umbrella chart can supply settings from a ConfigMap or Secret it owns. Explicit `env` entries win on name clashes.
+- Migration: if you set `GENERAL_REPLACE_ON_UPDATE`, `MICRONAUT_METRICS_ENABLED` or `ACCESS_POLICY_*` through
+  `additionalEnvVars`, remove it there and use `defaultConfig.replaceOnUpdate` / `prometheus.enabled` /
+  `accessPolicy` instead. Otherwise the container gets the variable twice, which the API server warns about and
+  which can break the strategic-merge patch on upgrade.
+
 ## 0.18.0
 
 ### Optional tmf-ui
