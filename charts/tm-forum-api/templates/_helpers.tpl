@@ -166,8 +166,25 @@ Unset keys are skipped so the app default applies; `false` is rendered. Takes th
   "audit.listDetail" "ACCESS_POLICY_AUDIT_LIST_DETAIL" -}}
 - name: ACCESS_POLICY_ENABLED
   value: "true"
-{{- range $path, $envName := $envNames }}
-{{- $value := $accessPolicy }}
+{{- include "tmforum.env.fromPaths" (dict "values" $accessPolicy "envNames" $envNames) }}
+{{- end -}}
+{{- end -}}
+
+{{/*
+Env entries, each preceded by a newline, for the set leaves of `values` named in `envNames` (dotted path -> env name).
+Unset leaves are skipped, `false` is rendered. With a non-empty `secretName`, `secretEnvNames` (path of a Secret key -> env
+name) adds secretKeyRef entries. Takes `dict "values" "envNames" ["secretName" "secretEnvNames"]`.
+*/}}
+{{- define "tmforum.env.fromPaths" -}}
+{{- $values := .values -}}
+{{- $secretName := .secretName -}}
+{{- $groups := list (dict "envNames" .envNames) -}}
+{{- if $secretName -}}
+{{- $groups = append $groups (dict "envNames" (.secretEnvNames | default dict) "fromSecret" true) -}}
+{{- end -}}
+{{- range $group := $groups }}
+{{- range $path, $envName := $group.envNames }}
+{{- $value := $values }}
 {{- range $key := splitList "." $path }}
 {{- if kindIs "map" $value }}
 {{- $value = index $value $key }}
@@ -177,8 +194,76 @@ Unset keys are skipped so the app default applies; `false` is rendered. Takes th
 {{- end }}
 {{- if and (not (kindIs "invalid" $value)) (ne (toString $value) "") }}
 - name: {{ $envName }}
+{{- if $group.fromSecret }}
+  valueFrom:
+    secretKeyRef:
+      name: {{ $secretName | quote }}
+      key: {{ $value | quote }}
+{{- else }}
   value: {{ $value | quote }}
 {{- end }}
 {{- end }}
+{{- end }}
+{{- end }}
+{{- end -}}
+
+{{/*
+Storage backend of the api: `apis[].storageBackend`, else `defaultConfig.storageBackend`, else "". Fails on an unknown
+backend, or when defaultConfig.environments names a different one (the app aborts on two). Takes `dict "root" "api"`.
+*/}}
+{{- define "tmforum.storage.backend" -}}
+{{- $backends := list "postgresql" "orion-ld" "scorpio" -}}
+{{- $backend := .api.storageBackend | default .root.Values.defaultConfig.storageBackend | default "" | toString -}}
+{{- if $backend -}}
+{{- if not (has $backend $backends) -}}
+{{- fail (printf "storageBackend %q is not one of: %s" $backend (join ", " $backends)) -}}
+{{- end -}}
+{{- range $environment := .root.Values.defaultConfig.environments | default list -}}
+{{- if and (has $environment $backends) (ne $environment $backend) -}}
+{{- fail (printf "storageBackend %q conflicts with %q in defaultConfig.environments: tmforum-api accepts only one storage backend" $backend $environment) -}}
+{{- end -}}
+{{- end -}}
+{{- end -}}
+{{- $backend -}}
+{{- end -}}
+
+{{/*
+MICRONAUT_ENVIRONMENTS value: the cache env (`redis` or `in-memory`), the storage backend, then defaultConfig.environments,
+deduplicated. Takes `dict "root" "api"`.
+*/}}
+{{- define "tmforum.micronautEnvironments" -}}
+{{- $cache := "in-memory" -}}
+{{- if .root.Values.redis.enabled -}}
+{{- $cache = "redis" -}}
+{{- end -}}
+{{- concat (list $cache) (compact (list (include "tmforum.storage.backend" .))) (.root.Values.defaultConfig.environments | default list) | uniq | join "," -}}
+{{- end -}}
+
+{{/*
+POSTGRES_* env entries, nothing unless the storage backend is `postgresql`. `apis[].postgresql` is merged over
+defaultConfig.postgresql; password, and user if `userKey` is set, come from `existingSecret`. Takes `dict "root" "api"`.
+*/}}
+{{- define "tmforum.postgresql.env" -}}
+{{- if eq (include "tmforum.storage.backend" .) "postgresql" -}}
+{{- $postgresql := merge (deepCopy (.api.postgresql | default dict)) (deepCopy (.root.Values.defaultConfig.postgresql | default dict)) -}}
+{{- if and $postgresql.userKey (not $postgresql.existingSecret) -}}
+{{- fail "postgresql.userKey requires postgresql.existingSecret: the user is read from that Secret" -}}
+{{- end -}}
+{{- $envNames := dict
+  "host" "POSTGRES_HOST"
+  "port" "POSTGRES_PORT"
+  "database" "POSTGRES_DB"
+  "pool.initialSize" "POSTGRES_POOL_INITIAL_SIZE"
+  "pool.maxSize" "POSTGRES_POOL_MAX_SIZE"
+  "pool.maxAcquireTime" "POSTGRES_POOL_MAX_ACQUIRE_TIME"
+  "pool.maxCreateConnectionTime" "POSTGRES_POOL_MAX_CREATE_CONNECTION_TIME"
+  "statementTimeout" "POSTGRES_STATEMENT_TIMEOUT" -}}
+{{- $secretEnvNames := dict "passwordKey" "POSTGRES_PASSWORD" -}}
+{{- if $postgresql.userKey -}}
+{{- $_ := set $secretEnvNames "userKey" "POSTGRES_USER" -}}
+{{- else -}}
+{{- $_ := set $envNames "user" "POSTGRES_USER" -}}
+{{- end -}}
+{{- include "tmforum.env.fromPaths" (dict "values" $postgresql "envNames" $envNames "secretName" $postgresql.existingSecret "secretEnvNames" $secretEnvNames) | trim -}}
 {{- end -}}
 {{- end -}}
