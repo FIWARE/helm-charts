@@ -82,6 +82,7 @@ A Helm chart for running the FIWARE business API ecosystem (FIWARE Marketplace) 
 | bizEcosystemChargingBackend.initContainers | bool | `true` | use initcontainers to wait for the apis to be deployed |
 | bizEcosystemChargingBackend.loglevel | string | `"info"` | Loglevel |
 | bizEcosystemChargingBackend.maxUploadSize | int | `428800` | Maximum asset upload size (in MB) |
+| bizEcosystemChargingBackend.media.accessModes | list | `["ReadWriteOnce"]` | Access modes of the PVC. With more than one replica ReadWriteMany is required: bills and private assets are always stored locally (S3 only takes the public assets), so S3 does not replace it |
 | bizEcosystemChargingBackend.media.annotations | object | `{}` | Annotations |
 | bizEcosystemChargingBackend.media.enabled | bool | `true` | Enable the PVC for media storage |
 | bizEcosystemChargingBackend.media.size | string | `"8Gi"` | Size of the PVC |
@@ -90,12 +91,22 @@ A Helm chart for running the FIWARE business API ecosystem (FIWARE Marketplace) 
 | bizEcosystemChargingBackend.notificationRecipientEmail | string | `""` | Optional e-mail address receiving billing notifications |
 | bizEcosystemChargingBackend.operatorId | string | `""` | Optional identifier of the party operating the marketplace |
 | bizEcosystemChargingBackend.payment.method | string | `"None"` | method: paypal or None (testing mode payment disconected) |
-| bizEcosystemChargingBackend.plugins.annotations | object | `{}` |  |
+| bizEcosystemChargingBackend.plugins.accessModes | list | `["ReadWriteOnce"]` | Access modes of the PVC. ReadWriteMany is required when the charging backend runs more than one replica |
+| bizEcosystemChargingBackend.plugins.annotations | object | `{}` | Annotations |
 | bizEcosystemChargingBackend.plugins.enabled | bool | `false` |  |
 | bizEcosystemChargingBackend.plugins.idmPassword | string | `"admin-password"` |  |
 | bizEcosystemChargingBackend.plugins.idmUser | string | `"admin"` |  |
+| bizEcosystemChargingBackend.plugins.installed | object | `{"accessModes":[],"annotations":{},"size":"","storageClass":""}` | PVC of the installed plugins (code already installed, mounted at src/wstore/asset_manager/resource_plugins/plugins). Every empty key falls back to the value of the same key above. |
+| bizEcosystemChargingBackend.plugins.installed.accessModes | list | `[]` | Access modes of the PVC |
+| bizEcosystemChargingBackend.plugins.installed.annotations | object | `{}` | Annotations |
+| bizEcosystemChargingBackend.plugins.installed.size | string | `""` | Size of the PVC |
+| bizEcosystemChargingBackend.plugins.installed.storageClass | string | `""` | StorageClass for the PVC |
 | bizEcosystemChargingBackend.plugins.size | string | `"4Gi"` |  |
 | bizEcosystemChargingBackend.plugins.storageClass | string | `""` |  |
+| bizEcosystemChargingBackend.podDisruptionBudget | object | `{"enabled":false,"maxUnavailable":1,"minAvailable":""}` | PodDisruptionBudget of the charging backend. With a ReadWriteOnce volume and one replica, a budget blocks node drains |
+| bizEcosystemChargingBackend.podDisruptionBudget.enabled | bool | `false` | create the PodDisruptionBudget |
+| bizEcosystemChargingBackend.podDisruptionBudget.maxUnavailable | int | `1` | maximum number of unavailable pods |
+| bizEcosystemChargingBackend.podDisruptionBudget.minAvailable | string | `""` | minimum number of available pods, takes precedence over maxUnavailable |
 | bizEcosystemChargingBackend.port | int | `8006` | port that the charging backend container uses |
 | bizEcosystemChargingBackend.propagateToken | bool | `true` | Sets whether to expect the user access token in each request from the logic proxy |
 | bizEcosystemChargingBackend.relatedPartySchemaLocation | string | `""` | Optional schema URL used to extend entities that miss a relatedParty object |
@@ -150,6 +161,10 @@ A Helm chart for running the FIWARE business API ecosystem (FIWARE Marketplace) 
 | bizEcosystemLogicProxy.operatorId | string | `""` | Optional metadata/schema settings |
 | bizEcosystemLogicProxy.partyLocation | string | `""` |  |
 | bizEcosystemLogicProxy.paymentGateway | string | `""` |  |
+| bizEcosystemLogicProxy.podDisruptionBudget | object | `{"enabled":false,"maxUnavailable":1,"minAvailable":""}` | PodDisruptionBudget of the logic proxy ref: https://kubernetes.io/docs/tasks/run-application/configure-pdb/ |
+| bizEcosystemLogicProxy.podDisruptionBudget.enabled | bool | `false` | create the PodDisruptionBudget |
+| bizEcosystemLogicProxy.podDisruptionBudget.maxUnavailable | int | `1` | maximum number of unavailable pods |
+| bizEcosystemLogicProxy.podDisruptionBudget.minAvailable | string | `""` | minimum number of available pods, takes precedence over maxUnavailable |
 | bizEcosystemLogicProxy.port | int | `8004` | port that the logic proxy container uses |
 | bizEcosystemLogicProxy.priceCompSchema | string | `""` |  |
 | bizEcosystemLogicProxy.propagateToken | bool | `true` | Sets whether the logic proxy should propagate the user access token to the backend components |
@@ -204,6 +219,7 @@ A Helm chart for running the FIWARE business API ecosystem (FIWARE Marketplace) 
 | bizEcosystemLogicProxy.token.enabled | bool | `false` | Enable storage of local key and certificate |
 | bizEcosystemLogicProxy.token.identifier | string | `""` | Identifier (e.g. EORI) of local marketplace instance |
 | bizEcosystemLogicProxy.token.key | string | `""` | String with private key in PEM format |
+| bizEcosystemLogicProxy.workloadKind | string | `"StatefulSet"` | kind of workload that runs the logic proxy: StatefulSet (default, kept for existing releases) or Deployment (case-insensitive). The proxy keeps no local state, so Deployment is the right kind; the default will change in a future major version. Switching an existing release deletes the old workload and creates the new one (short downtime). The settings below are read from `statefulset` for both kinds. |
 | externalUrl | string | `"https://marketplace.fiware.org"` |  |
 | fullnameOverride | string | `""` |  |
 | initContainer.apis.image | string | `"busybox"` |  |

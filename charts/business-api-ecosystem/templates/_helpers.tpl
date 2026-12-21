@@ -288,3 +288,39 @@ which uses this chart's legacy per-component fullname behavior
         {{- printf "%s-certs" (include "bizEcosystemChargingBackend.fullname" .) -}}
     {{- end -}}
 {{- end -}}
+
+{{/*
+Kind of the logic proxy workload: StatefulSet (default, kept for compatibility
+with existing releases) or Deployment, case-insensitive; always returns the canonical name. The proxy keeps no local state, so
+Deployment is the correct kind; the default will change in a future major.
+*/}}
+{{- define "bizEcosystemLogicProxy.workloadKind" -}}
+{{- $kinds := dict "statefulset" "StatefulSet" "deployment" "Deployment" -}}
+{{- $raw := default "StatefulSet" .Values.bizEcosystemLogicProxy.workloadKind -}}
+{{- $kind := get $kinds (lower (toString $raw)) -}}
+{{- if not $kind -}}
+{{- fail (printf "bizEcosystemLogicProxy.workloadKind must be StatefulSet or Deployment (case-insensitive), got %q" (toString $raw)) -}}
+{{- end -}}
+{{- $kind -}}
+{{- end }}
+
+{{/*
+Fails when the charging backend runs several replicas on storage that cannot be
+shared. The media directories (bills, private assets) are always written to the
+local filesystem: S3 (AWS_ENABLED) only takes the public assets, so it does not
+remove the need for a ReadWriteMany volume.
+*/}}
+{{- define "bizEcosystemChargingBackend.validateStorage" -}}
+{{- $cb := .Values.bizEcosystemChargingBackend -}}
+{{- if gt (int $cb.deployment.replicaCount) 1 -}}
+{{- if and $cb.media.enabled (not (has "ReadWriteMany" ($cb.media.accessModes | default (list "ReadWriteOnce")))) -}}
+{{- fail "bizEcosystemChargingBackend.deployment.replicaCount > 1 needs bizEcosystemChargingBackend.media.accessModes to include ReadWriteMany: bills and private assets are always stored locally (S3 only covers public assets)" -}}
+{{- end -}}
+{{- if and $cb.plugins.enabled (not (has "ReadWriteMany" ($cb.plugins.accessModes | default (list "ReadWriteOnce")))) -}}
+{{- fail "bizEcosystemChargingBackend.deployment.replicaCount > 1 needs bizEcosystemChargingBackend.plugins.accessModes (and plugins.installed.accessModes) to include ReadWriteMany" -}}
+{{- end -}}
+{{- if and $cb.plugins.enabled $cb.plugins.installed.accessModes (not (has "ReadWriteMany" $cb.plugins.installed.accessModes)) -}}
+{{- fail "bizEcosystemChargingBackend.deployment.replicaCount > 1 needs bizEcosystemChargingBackend.plugins.installed.accessModes to include ReadWriteMany" -}}
+{{- end -}}
+{{- end -}}
+{{- end }}

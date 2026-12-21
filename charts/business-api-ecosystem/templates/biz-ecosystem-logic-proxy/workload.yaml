@@ -1,16 +1,22 @@
 {{- if .Values.bizEcosystemLogicProxy.enabled -}}
 apiVersion: apps/v1
-kind: StatefulSet
+kind: {{ include "bizEcosystemLogicProxy.workloadKind" . }}
 metadata:
   name: {{ include "bizEcosystemLogicProxy.fullname" . }}
   namespace: {{ $.Release.Namespace | quote }}
   labels:
     {{- include "bizEcosystemLogicProxy.labels" . | nindent 4 }}
 spec:
+  {{- if eq (include "bizEcosystemLogicProxy.workloadKind" .) "StatefulSet" }}
   serviceName: {{ include "bizEcosystemLogicProxy.fullname" . }}
+  {{- end }}
   replicas: {{ .Values.bizEcosystemLogicProxy.statefulset.replicaCount }}
   revisionHistoryLimit: {{ .Values.bizEcosystemLogicProxy.statefulset.revisionHistoryLimit }}
+  {{- if eq (include "bizEcosystemLogicProxy.workloadKind" .) "StatefulSet" }}
   updateStrategy:
+  {{- else }}
+  strategy:
+  {{- end }}
   {{- with .Values.bizEcosystemLogicProxy.statefulset.updateStrategy }}
   {{- toYaml . | nindent 4 }}
   {{- end }}
