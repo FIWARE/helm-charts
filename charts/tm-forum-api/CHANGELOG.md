@@ -1,5 +1,17 @@
 # tm-forum-api changelog
 
+## 0.21.0
+
+- `defaultConfig.replaceOnUpdate: false` is now rendered as `GENERAL_REPLACE_ON_UPDATE=false` instead of being
+  dropped, so the `application-scorpio.yaml` profile default can be overridden. Unset still renders nothing.
+- `prometheus.enabled: false` (in `defaultConfig` or per entry of `apis[]`) now renders
+  `MICRONAUT_METRICS_ENABLED=false` and actually disables metrics; before, the variable was dropped and metrics
+  stayed on. A per-API `prometheus` block without `enabled` (or `path`) falls back to `defaultConfig.prometheus`,
+  for both the env var and the `prometheus.io/scrape` / `prometheus.io/path` pod annotations, so they always agree.
+- Migration: if you set `GENERAL_REPLACE_ON_UPDATE` or `MICRONAUT_METRICS_ENABLED` through `additionalEnvVars`, remove
+  it there and use `defaultConfig.replaceOnUpdate` / `prometheus.enabled` instead. Otherwise the container gets the
+  variable twice, which the API server warns about and which can break the strategic-merge patch on upgrade.
+
 ## 0.18.0
 
 ### Optional tmf-ui
