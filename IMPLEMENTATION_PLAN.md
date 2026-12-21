@@ -46,7 +46,7 @@ change.
     user:            # POSTGRES_USER
     existingSecret: ""   # Secret holding the password (and optionally the user)
     passwordKey: password  # key in existingSecret -> POSTGRES_PASSWORD
-    userKey: ""          # if set, POSTGRES_USER comes from existingSecret instead of `user`
+    userKey: ""          # if set, POSTGRES_USER comes from existingSecret instead of `user`; requires existingSecret
     pool:
       initialSize:               # POSTGRES_POOL_INITIAL_SIZE
       maxSize:                   # POSTGRES_POOL_MAX_SIZE
@@ -70,13 +70,17 @@ change.
     `<cache>` is `redis` if `root.Values.redis.enabled`, else `in-memory`. With no backend set,
     the output equals today's inline expression.
   - `tmforum.postgresql.env`: renders nothing unless the backend is `postgresql`. It merges
-    `api.postgresql` over `defaultConfig.postgresql` (`merge (deepCopy …) (deepCopy …)`), then
-    renders one `- name/value` (quoted) entry per set key. Use the same `dict` path→env-name +
+    `api.postgresql` over `defaultConfig.postgresql` with
+    `merge (deepCopy (.api.postgresql | default dict)) (deepCopy (.root.Values.defaultConfig.postgresql | default dict))`.
+    The `| default dict` is required: `deepCopy` of a missing key (always the case for the
+    all-in-one `(dict)`, and for any `apis[]` entry without its own block) fails at render time.
+    It then renders one `- name/value` (quoted) entry per set key. Use the same `dict` path→env-name +
     definedness-gate pattern as `tmforum.accessPolicy.env` (and factor the nested-path lookup out
     if that avoids a copy). `POSTGRES_PASSWORD` is rendered only when `existingSecret` is set,
     as `valueFrom.secretKeyRef {name: existingSecret, key: passwordKey}`. `POSTGRES_USER` comes
-    from the Secret when `userKey` is set, otherwise from `user` if that is set. Never render the
-    same env name twice.
+    from the Secret when `userKey` is set, otherwise from `user` if that is set. It `fail`s when
+    `userKey` is set but `existingSecret` is empty, because that would render a `secretKeyRef`
+    with an empty name, which the API server rejects. Never render the same env name twice.
 - Acceptance: `helm lint charts/tm-forum-api` passes. `helm template` output is byte-identical to
   `main` for the default values and for `--set allInOne.enabled=true` / `--set redis.enabled=true`,
   because the helpers are not called yet.
@@ -103,8 +107,10 @@ Use the Step 1 helpers in `charts/tm-forum-api/templates/deployment.yaml` (per A
     `ENDPOINTS_HEALTH_BROKER_*` appears, even with `health.broker.enabled=true`.
   - Per-API: one entry of `apis[]` with `storageBackend: orion-ld` while the default is
     `postgresql`, and one entry overriding only `postgresql.database`.
-  - `storageBackend=postgresql` + `environments=[scorpio]` and `storageBackend=foo` fail with
-    clear messages.
+  - `allInOne.enabled=true` + `storageBackend=postgresql`, and an `apis[]` entry without its own
+    `postgresql` block, both render (no `deepCopy` of nil).
+  - `storageBackend=postgresql` + `environments=[scorpio]`, `storageBackend=foo`, and
+    `postgresql.userKey` set without `postgresql.existingSecret` fail with clear messages.
   - `helm lint` and `helm template … | kubeconform -strict -ignore-missing-schemas` pass.
 
 ### Step 3: Render tests for the storage backends
@@ -112,7 +118,9 @@ Turn the Step 2 checks into a repeatable script, following the `scripts/test-com
 
 - `charts/tm-forum-api/ci/`: valid values fixtures only, `storage-postgresql-values.yaml`,
   `storage-orion-ld-values.yaml`, `storage-scorpio-values.yaml`,
-  `storage-per-api-override-values.yaml` and `storage-all-in-one-postgresql-values.yaml`. `ci/`
+  `storage-per-api-override-values.yaml` and `storage-all-in-one-postgresql-values.yaml`. The
+  per-API fixture keeps at least one `apis[]` entry with no `postgresql` key while the backend is
+  `postgresql`; together with the all-in-one fixture this covers the nil-merge path. `ci/`
   follows the chart-testing convention (as `charts/dsc-consent-manager/ci/` does), under which
   every `ci/*-values.yaml` must lint and render cleanly, so no deliberately failing fixture goes
   there.
@@ -121,9 +129,10 @@ Turn the Step 2 checks into a repeatable script, following the `scripts/test-com
 - `scripts/test-tm-forum-api.sh`: run `helm dependency build`, then render each valid fixture
   and assert with `grep` (no extra tools) that the expected env names/values are present and the
   NGSI/broker-health ones are absent on postgres. Run each valid render through kubeconform if it
-  is on `PATH`. Drive the two failure cases from the script with `--set`
-  (`defaultConfig.storageBackend=postgresql` + `defaultConfig.environments={scorpio}`, and
-  `defaultConfig.storageBackend=foo`) and assert that `helm template` exits non-zero with the
+  is on `PATH`. Drive the three failure cases from the script with `--set`
+  (`defaultConfig.storageBackend=postgresql` + `defaultConfig.environments={scorpio}`,
+  `defaultConfig.storageBackend=foo`, and `defaultConfig.storageBackend=postgresql` +
+  `defaultConfig.postgresql.userKey=username` with no `existingSecret`) and assert that `helm template` exits non-zero with the
   expected message. Drive it from a table of case → expectations, not copy-pasted blocks.
   Use named variables for the release name and namespace. Exit with the number of failures,
   printing PASS/FAIL like `test-common.sh`.
