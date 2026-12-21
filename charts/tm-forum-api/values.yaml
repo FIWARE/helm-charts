@@ -146,6 +146,8 @@ defaultConfig:
   additionalEnvVars:
     - name: API_EXTENSION_ENABLED
       value: "true"
+  # -- configMapRef/secretRef sources for the tmforum container, e.g. further ACCESS_POLICY_* keys from a ConfigMap owned by an umbrella chart. Explicit env entries win on name clashes, so chart-rendered settings override these
+  envFrom: []
 
   # -- configuration to be used for the image of the container
   image:
@@ -188,7 +190,7 @@ defaultConfig:
   prometheus:
     # -- path to get the metrics from
     path: /prometheus
-    # -- should it be enabled
+    # -- should it be enabled; `false` also renders MICRONAUT_METRICS_ENABLED=false (do not also set that variable in additionalEnvVars)
     enabled: true
 
   # --  ngsi-ld broker connection information
@@ -202,8 +204,42 @@ defaultConfig:
 
   # -- Name of the response header the target NGSI-LD broker uses to report the total number of entities matching a query. Default NGSILD-Results-Count
   countHeader:
-  # -- When true, updateDomainEntity uses batchEntityUpsert replace (read-merge-write) instead of PATCH /attrs. Required for Scorpio 6.x which appends to array attributes on PATCH. Default false
+  # -- When true, updateDomainEntity uses batchEntityUpsert replace (read-merge-write) instead of PATCH /attrs. Required for Scorpio 6.x which appends to array attributes on PATCH. Unset keeps the app/profile default; `false` is rendered too (needed on Scorpio < 6 with `application-scorpio.yaml`). Do not also set GENERAL_REPLACE_ON_UPDATE in additionalEnvVars
   replaceOnUpdate:
+  # -- Additional Micronaut environments, appended after the cache environment the chart picks (`redis` or `in-memory`), e.g. `scorpio`, `orion-ld` or `postgresql`. tmforum-api 3.x aborts startup when broker settings are configured and no backend environment is named
+  environments: []
+  ## access-policy filter (tmforum-api 3.1+), rendered as ACCESS_POLICY_* env vars. Unset keys are not rendered, so the app default applies.
+  ## Do not also set ACCESS_POLICY_* in additionalEnvVars, a duplicate env name breaks the strategic-merge patch on upgrade.
+  accessPolicy:
+    # -- enable the access-policy filter; nothing is rendered while false
+    enabled: false
+    # -- `enforce` or `observe` (app default `enforce`)
+    mode:
+    # -- decision when no policy applies, `allow` or `deny` (app default `allow`)
+    defaultDecision:
+    # -- keep the legacy policy bindings (app default `true`); `false` is rendered too
+    legacyBindings:
+    pdp:
+      # -- url of the policy decision point
+      url: ""
+      # -- path of the decision endpoint (app default `/validate`)
+      path:
+      # -- timeout for the pdp request (app default `2s`)
+      timeout:
+    jwt:
+      # -- uri of the jwks to verify the token with
+      jwksUri: ""
+      # -- expected token issuer
+      issuer: ""
+      # -- expected token audience
+      audience: ""
+      # -- claim identifying the caller (app default `verifiableCredential.issuer`)
+      identityClaim:
+    audit:
+      # -- log the policy decisions (app default `false`); `false` is rendered too
+      enabled:
+      # -- `summary`, `denied` or `all` (app default `summary`)
+      listDetail:
 ## configuration for the k8s service to access tmforum
 service:
   # -- service type

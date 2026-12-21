@@ -79,6 +79,28 @@ In split mode the UI only finds the APIs at the base paths of the all-in-one: th
 (`/tmf-api/partyRoleManagement/v4`) differs from it (`/tmf-api/partyRole/v4`), and `document-management` is not
 deployed, so both show up as unreachable.
 
+## Access policy
+
+tmforum-api 3.1 can check every request against a policy decision point (e.g. the `odrl-pap` chart).
+`defaultConfig.accessPolicy` renders its `ACCESS_POLICY_*` settings for every API and the all-in-one. Keys left
+unset are not rendered, so the app default applies:
+
+```yaml
+defaultConfig:
+  # tmforum-api 3.x needs the backend environment named
+  environments:
+    - scorpio
+  accessPolicy:
+    enabled: true
+    pdp:
+      url: http://odrl-pap:8080
+    jwt:
+      jwksUri: http://verifier:3000/.well-known/jwks
+```
+
+Settings the block does not cover can come from a ConfigMap or Secret through `defaultConfig.envFrom`. Do not set
+`ACCESS_POLICY_*` in `additionalEnvVars` as well: a duplicate env name breaks the upgrade patch.
+
 {{ template "chart.sourcesSection" . }}
 
 {{ template "chart.valuesSection" . }}

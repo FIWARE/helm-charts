@@ -36,14 +36,14 @@ https://fiware.github.io/helm-charts and indexed on Artifact Hub.
 └── eval.sh                       # helm template | kubeconform across all charts
 ```
 
-Charts in the repo (as of 2026-09): api-umbrella, apollo, bae-activation-service,
+Charts in the repo (as of 2026-12): api-umbrella, apollo, bae-activation-service,
 business-api-ecosystem, canis-major, common (library), consent-facade, consent-manager,
 consent-owner-resolver, contract-management, credentials-config-service, did-helper,
-dsba-pdp, dss-validation-service, endpoint-auth-service, fdsc-dashboard, fdsc-edc,
-iotagent-json, iotagent-ul, ishare-satellite, keyrock, mintaka, odrl-pap,
-onboarding-portal, orion, scorpio-broker, scorpio-broker-aaio, tm-forum-api,
-trusted-issuers-list, trusted-issuers-registry, vcverifier
-(31 total, 30 application + 1 library).
+dsba-pdp, dsc-consent-manager, dss-validation-service, endpoint-auth-service,
+fdsc-dashboard, fdsc-edc, iotagent-json, iotagent-ul, ishare-satellite, keyrock, mintaka,
+odrl-pap, onboarding-portal, orion, schema-registry, scorpio-broker, scorpio-broker-aaio,
+tm-forum-api, trusted-issuers-list, trusted-issuers-registry, vcverifier
+(33 total, 32 application + 1 library).
 
 ## Build & Test
 ```bash
@@ -77,7 +77,7 @@ helm template charts/<chart> | kubeconform -strict -ignore-missing-schemas
 - ServiceAccount created only when `.Values.serviceAccount.create` is true.
 - `Chart.yaml` annotation `charts.openshift.io/name` is used where charts ship an
   OpenShift route.
-- Migrated charts depend on `common` (`version: "0.1.2"`, repo
+- Migrated charts depend on `common` (`version: "0.1.2"`, a few on `0.1.3`; repo
   `https://fiware.github.io/helm-charts`). Its helpers are prefixed `fiwareCommon.*`
   (`names.{name,fullname,chart}`, `labels.{standard,matchLabels}`, `serviceAccount.{name,tpl}`,
   `secrets.name`, `images.{image,pullPolicy,pullSecrets}`, `service.tpl` (multi-port;
@@ -97,7 +97,7 @@ helm template charts/<chart> | kubeconform -strict -ignore-missing-schemas
 - Coverage: 45 workload templates (Deployment/StatefulSet/DaemonSet) across 30 charts. 33 of
   them, in 29 charts, carry a scheduling block; the other 12 carry none.
 - Fields in those 33: `nodeSelector`, `affinity`, `tolerations`, plus `priorityClassName` and
-  `topologySpreadConstraints` (see In-flight section below).
+  `topologySpreadConstraints`.
 - Always gate with `{{- with }}`, never a bare `if` plus interpolation. An unset value (`""`,
   `[]`, `{}`) then renders nothing, which preserves the repo's guiding rule that the
   render-diff against the previous chart version is empty for existing releases.
@@ -166,92 +166,22 @@ Version bump and publishing use the reusable workflows of
 - `.github/workflows/release.yml` — chart publishing (GitHub Pages and OCI)
 - `.github/workflows/check.yml` — PR validation workflow
 
-## In-flight: scheduling fields PR
-> Temporary section. Delete once the PR below is merged and released.
+## tm-forum-api specifics
+- Two workload templates: `deployment.yaml` (one Deployment per entry of `apis[]`, inside a
+  `range`, so root values are `$.Values.*`, and many keys have a per-API `.X` override) and
+  `deploy-all-in-one.yaml` (`allInOne.enabled`). Env changes go into BOTH.
+- Optional values are gated with a doubled `{{- if X }}{{- with X }}`. That drops booleans set to
+  `false`. For an optional bool, gate on definedness:
+  `and (not (kindIs "invalid" $v)) (ne (toString $v) "")`.
+- `MICRONAUT_ENVIRONMENTS` is chart-rendered: `redis` or `in-memory` from `redis.enabled`.
+- `CHANGELOG.md` is hand-written, one `## <version>` section per release.
+- The app's config classes live upstream in FIWARE/tmforum-api, e.g.
+  `access-policy/src/main/java/org/fiware/tmforum/accesspolicy/AccessPolicyProperties.java`.
 
-Adding `priorityClassName` and `topologySpreadConstraints` to the 33 workload templates that
-already carry a scheduling block. Driver: FIWARE charts expose neither field, so downstream
-deployments that define PriorityClasses cannot attach them and every pod stays at
-`priority: 0`. Single PR, semver label `minor` (purely additive; render-diff empty when the
-values are unset).
+## In-flight: TMForum access-policy values (ticket 218)
+> Temporary section. Step 5 of `IMPLEMENTATION_PLAN.md` deletes it.
 
-Per chart: add both keys next to the existing `nodeSelector` in `values.yaml`, using the
-helm-docs `# --` comment style of its neighbours, and insert the rendered fields next to the
-`nodeSelector` block in each workload template.
-
-Do NOT bump `Chart.yaml` by hand and do NOT run helm-docs by hand. The `chart-version`
-job in `check.yml` collects every chart touched under `charts/`, bumps each one by the PR's
-semver label from its version on `main`, regenerates their READMEs and pushes the result
-back onto the PR branch. A version already at the expected value is kept, so a manual bump
-is not applied twice.
-
-```yaml
-  # -- priority class to be assigned to the pods
-  # ref: https://kubernetes.io/docs/concepts/scheduling-eviction/pod-priority-preemption/
-  priorityClassName: ""
-  # -- topology spread constraints template
-  # ref: https://kubernetes.io/docs/concepts/scheduling-eviction/topology-spread-constraints/
-  topologySpreadConstraints: []
-```
-
-Charts to touch (29; template count in brackets where not 1):
-- [x] api-umbrella
-- [x] apollo
-- [x] bae-activation-service
-- [x] business-api-ecosystem [2]
-- [x] canis-major
-- [x] consent-facade
-- [x] consent-manager
-- [x] consent-owner-resolver
-- [x] contract-management
-- [x] credentials-config-service
-- [x] did-helper
-- [x] dsba-pdp
-- [x] dss-validation-service
-- [x] endpoint-auth-service [3]
-- [x] fdsc-dashboard
-- [x] fdsc-edc (family C, `$cfg`)
-- [x] iotagent-json
-- [x] iotagent-ul
-- [x] ishare-satellite
-- [x] keyrock
-- [x] mintaka
-- [x] odrl-pap
-- [x] onboarding-portal
-- [x] orion (also declare both keys in `values.schema.json`)
-- [x] scorpio-broker-aaio
-- [x] tm-forum-api [2] (family B, doubled guard)
-- [x] trusted-issuers-list
-- [x] trusted-issuers-registry
-- [x] vcverifier
-
-Checks before opening:
-- [x] Render-diff empty per chart with values unset: `helm template` before vs after
-- [x] Renders when set: `helm template charts/vcverifier --set deployment.priorityClassName=x`
-      (`tm-forum-api` needs `--set defaultConfig.priorityClassName=x --set allInOne.enabled=true`)
-- [x] `./lint.sh` and `./eval.sh` pass
-- [x] Leave `Chart.yaml` versions and `README.md` to the `chart-version` job
-- [ ] Warn the maintainer: this releases ~29 charts at once, no precedent in the repo
-
-## In-flight: schema-registry chart (ticket 213)
-> Temporary section. Step 3 of `IMPLEMENTATION_PLAN.md` deletes it.
-
-New chart `charts/schema-registry` for wistefan/schema-registry, modelled on
-`charts/trusted-issuers-list`. Helper prefix `schemaRegistry.*`.
-- Image `quay.io/seamware/schema-registry`, `appVersion: 0.0.1`. Micronaut native image.
-- Port 8080 serves the TSR v3 API (`/trusted-schemas-registry/v3`, `/health`). Port 8081
-  serves the management API (`/schema`), which has NO auth.
-- External PostgreSQL is required, migrated by Flyway at startup. Env vars:
-  `DATASOURCES_DEFAULT_URL/USERNAME/PASSWORD`, `REGISTRY_BASE_URL`,
-  `REGISTRY_MANAGEMENT_PORT`, `MICRONAUT_SERVER_PORT`, `MICRONAUT_SERVER_MAX_REQUEST_SIZE`.
-- Main Service `<fullname>`, 8080 only, via `fiwareCommon.service.tpl`.
-  `fiwareCommon.route.tpl` sets no `spec.port`, so it must stay single-port.
-- Management Service: hand-rolled in TIL `service.yaml` style, named by
-  `schemaRegistry.managementServiceName` (= `fiwareCommon.names.fullname` with
-  `component: management`), selector `fiwareCommon.labels.matchLabels`, own values
-  `service.management.{type: ClusterIP, port: 8081, annotations}`.
-- `nameOverride` is ignored by `common` 0.1.2 and must not be relied on.
-- Two individually enabled Ingresses via `fiwareCommon.ingress.tpl`: `ingress.tsr`
-  (`<fullname>`) and `ingress.management` (`component: management`, backend
-  `<fullname>-management`). Route is TSR-only.
-- Default DB values are placeholders so `./eval.sh` renders with defaults. Never `required`.
+`tm-forum-api` 0.20.0 → 0.21.0 (label `minor`). New `defaultConfig` keys: `environments`,
+`accessPolicy` (helper `tmforum.accessPolicy.env`), `envFrom`. `replaceOnUpdate=false` must
+render. The default render must be byte-identical to `main`. `accessPolicy.legacyBindings`
+defaults to TRUE in the app, so unset keys are never rendered.
