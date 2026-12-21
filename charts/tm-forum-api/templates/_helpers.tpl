@@ -172,8 +172,9 @@ Unset keys are skipped so the app default applies; `false` is rendered. Takes th
 
 {{/*
 Env entries, each preceded by a newline, for the set leaves of `values` named in `envNames` (dotted path -> env name).
-Unset leaves are skipped, `false` is rendered. With a non-empty `secretName`, `secretEnvNames` (path of a Secret key -> env
-name) adds secretKeyRef entries. Takes `dict "values" "envNames" ["secretName" "secretEnvNames"]`.
+Unset leaves are skipped, `false` is rendered, whole-number floats render as integers. With a non-empty `secretName`,
+`secretEnvNames` (path of a Secret key -> env name) adds secretKeyRef entries.
+Takes `dict "values" "envNames" ["secretName" "secretEnvNames"]`.
 */}}
 {{- define "tmforum.env.fromPaths" -}}
 {{- $values := .values -}}
@@ -191,6 +192,10 @@ name) adds secretKeyRef entries. Takes `dict "values" "envNames" ["secretName" "
 {{- else }}
 {{- $value = "" }}
 {{- end }}
+{{- end }}
+{{- /* values files yield float64 for whole numbers; %v would print 1000000 as 1e+06 */}}
+{{- if and (kindIs "float64" $value) (eq $value (floor $value)) }}
+{{- $value = int64 $value }}
 {{- end }}
 {{- if and (not (kindIs "invalid" $value)) (ne (toString $value) "") }}
 - name: {{ $envName }}
