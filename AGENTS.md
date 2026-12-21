@@ -178,10 +178,18 @@ Version bump and publishing use the reusable workflows of
 - The app's config classes live upstream in FIWARE/tmforum-api, e.g.
   `access-policy/src/main/java/org/fiware/tmforum/accesspolicy/AccessPolicyProperties.java`.
 
-## In-flight: TMForum access-policy values (ticket 218)
-> Temporary section. Step 5 of `IMPLEMENTATION_PLAN.md` deletes it.
+## In-flight: TMForum storage backend (ticket 220)
+> Temporary section. Step 4 of `IMPLEMENTATION_PLAN.md` folds the durable facts into
+> "tm-forum-api specifics" and deletes it.
 
-`tm-forum-api` 0.20.0 → 0.21.0 (label `minor`). New `defaultConfig` keys: `environments`,
-`accessPolicy` (helper `tmforum.accessPolicy.env`), `envFrom`. `replaceOnUpdate=false` must
-render. The default render must be byte-identical to `main`. `accessPolicy.legacyBindings`
-defaults to TRUE in the app, so unset keys are never rendered.
+- Ticket 218 shipped as chart `0.20.1`, although its CHANGELOG heading says `0.21.0`. This
+  ticket bumps `0.20.1` → `0.21.0` (label `minor`).
+- tmforum-api 3.x stores data in exactly one backend, the Micronaut env `postgresql` (app
+  default), `orion-ld` or `scorpio`. It aborts when two are named, or when none is named and
+  `MICRONAUT_HTTP_SERVICES_NGSI_URL` differs from `http://localhost:1026`.
+- Postgres env (upstream `storage-postgresql/README.md`): `POSTGRES_{HOST,PORT,DB,USER,PASSWORD}`,
+  `POSTGRES_POOL_{INITIAL_SIZE,MAX_SIZE,MAX_ACQUIRE_TIME,MAX_CREATE_CONNECTION_TIME}` (ISO-8601),
+  `POSTGRES_STATEMENT_TIMEOUT` (ms).
+- New keys: `defaultConfig.storageBackend` and `defaultConfig.postgresql`, both overridable per
+  entry of `apis[]`. Any values file that does not set `storageBackend` must render
+  byte-identically to `main`.
