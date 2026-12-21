@@ -8,6 +8,10 @@
   `MICRONAUT_METRICS_ENABLED=false` and actually disables metrics; before, the variable was dropped and metrics
   stayed on. A per-API `prometheus` block without `enabled` (or `path`) falls back to `defaultConfig.prometheus`,
   for both the env var and the `prometheus.io/scrape` / `prometheus.io/path` pod annotations, so they always agree.
+- New `defaultConfig.environments` list, appended to `MICRONAUT_ENVIRONMENTS` after the cache environment the
+  chart picks (`redis` or `in-memory`), e.g. `environments: [scorpio]` renders `in-memory,scorpio`. Duplicates are
+  dropped. Needed for tmforum-api 3.x, which aborts startup when broker settings are set and no backend environment
+  is named.
 - Migration: if you set `GENERAL_REPLACE_ON_UPDATE` or `MICRONAUT_METRICS_ENABLED` through `additionalEnvVars`, remove
   it there and use `defaultConfig.replaceOnUpdate` / `prometheus.enabled` instead. Otherwise the container gets the
   variable twice, which the API server warns about and which can break the strategic-merge patch on upgrade.
