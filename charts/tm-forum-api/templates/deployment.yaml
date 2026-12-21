@@ -1,5 +1,19 @@
 {{ if not .Values.allInOne.enabled }}
 {{- range .Values.apis }}
+{{- $metricsEnabled := "" }}
+{{- $metricsPath := "" }}
+{{- if .prometheus }}
+{{- $metricsEnabled = .prometheus.enabled }}
+{{- $metricsPath = .prometheus.path }}
+{{- end }}
+{{- with $.Values.defaultConfig.prometheus }}
+{{- if or (kindIs "invalid" $metricsEnabled) (eq (toString $metricsEnabled) "") }}
+{{- $metricsEnabled = .enabled }}
+{{- end }}
+{{- if not $metricsPath }}
+{{- $metricsPath = .path }}
+{{- end }}
+{{- end }}
 ---
 apiVersion: apps/v1
 kind: Deployment
@@ -49,12 +63,9 @@ spec:
         {{- end }}
         {{- end }}
       annotations:
-        {{- if .prometheus }}
-        prometheus.io/scrape: {{ .prometheus.enabled | quote }}
-        prometheus.io/path: {{ .prometheus.path }}
-        {{- else if $.Values.defaultConfig.prometheus }}
-        prometheus.io/scrape: {{ $.Values.defaultConfig.prometheus.enabled | quote }}
-        prometheus.io/path: {{ $.Values.defaultConfig.prometheus.path }}
+        {{- if or .prometheus $.Values.defaultConfig.prometheus }}
+        prometheus.io/scrape: {{ $metricsEnabled | quote }}
+        prometheus.io/path: {{ $metricsPath }}
         {{- end }}
         {{- if .endpointsPort }}
         prometheus.io/port: {{ .endpointsPort }}
@@ -155,13 +166,6 @@ spec:
             {{- else }}
             - name: MICRONAUT_SERVER_PORT
               value: {{ $.Values.defaultConfig.port | quote }}
-            {{- end }}
-            {{- $metricsEnabled := "" }}
-            {{- if .prometheus }}
-            {{- $metricsEnabled = .prometheus.enabled }}
-            {{- end }}
-            {{- if and (or (kindIs "invalid" $metricsEnabled) (eq (toString $metricsEnabled) "")) $.Values.defaultConfig.prometheus }}
-            {{- $metricsEnabled = $.Values.defaultConfig.prometheus.enabled }}
             {{- end }}
             {{- if and (not (kindIs "invalid" $metricsEnabled)) (ne (toString $metricsEnabled) "") }}
             - name: MICRONAUT_METRICS_ENABLED

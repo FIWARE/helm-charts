@@ -6,7 +6,8 @@
   dropped, so the `application-scorpio.yaml` profile default can be overridden. Unset still renders nothing.
 - `prometheus.enabled: false` (in `defaultConfig` or per entry of `apis[]`) now renders
   `MICRONAUT_METRICS_ENABLED=false` and actually disables metrics; before, the variable was dropped and metrics
-  stayed on. A per-API `prometheus` block without `enabled` falls back to `defaultConfig.prometheus.enabled`.
+  stayed on. A per-API `prometheus` block without `enabled` (or `path`) falls back to `defaultConfig.prometheus`,
+  for both the env var and the `prometheus.io/scrape` / `prometheus.io/path` pod annotations, so they always agree.
 
 ## 0.18.0
 
