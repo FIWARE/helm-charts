@@ -110,22 +110,29 @@ Use the Step 1 helpers in `charts/tm-forum-api/templates/deployment.yaml` (per A
 ### Step 3: Render tests for the storage backends
 Turn the Step 2 checks into a repeatable script, following the `scripts/test-common.sh` style.
 
-- `charts/tm-forum-api/ci/`: values fixtures `storage-postgresql-values.yaml`,
+- `charts/tm-forum-api/ci/`: valid values fixtures only, `storage-postgresql-values.yaml`,
   `storage-orion-ld-values.yaml`, `storage-scorpio-values.yaml`,
-  `storage-per-api-override-values.yaml` and `storage-all-in-one-postgresql-values.yaml`, plus
-  the two invalid cases (`storage-invalid-*-values.yaml`). `ci/` follows the chart-testing
-  convention, as `charts/dsc-consent-manager/ci/` does.
+  `storage-per-api-override-values.yaml` and `storage-all-in-one-postgresql-values.yaml`. `ci/`
+  follows the chart-testing convention (as `charts/dsc-consent-manager/ci/` does), under which
+  every `ci/*-values.yaml` must lint and render cleanly, so no deliberately failing fixture goes
+  there.
+- `charts/tm-forum-api/.helmignore` (new): the standard `helm create` patterns plus `ci/`, so the
+  fixtures stay out of the chart tarball published to GitHub Pages and quay.io.
 - `scripts/test-tm-forum-api.sh`: run `helm dependency build`, then render each valid fixture
   and assert with `grep` (no extra tools) that the expected env names/values are present and the
   NGSI/broker-health ones are absent on postgres. Run each valid render through kubeconform if it
-  is on `PATH`. Assert that the invalid fixtures make `helm template` exit non-zero with the
-  expected message. Drive it from a table of fixture → expectations, not copy-pasted blocks.
+  is on `PATH`. Drive the two failure cases from the script with `--set`
+  (`defaultConfig.storageBackend=postgresql` + `defaultConfig.environments={scorpio}`, and
+  `defaultConfig.storageBackend=foo`) and assert that `helm template` exits non-zero with the
+  expected message. Drive it from a table of case → expectations, not copy-pasted blocks.
   Use named variables for the release name and namespace. Exit with the number of failures,
   printing PASS/FAIL like `test-common.sh`.
 - `.github/workflows/check.yml`: add a `tm-forum-api-tests` job (needs `lint`) that mirrors
   `common-tests` and runs the script. Add it to `chart-version.needs`.
 - Acceptance: the script passes locally, and it fails when a gate from Step 2 is reverted (check
-  this once by hand). `./lint.sh` and `./eval.sh` stay green.
+  this once by hand). `helm template charts/tm-forum-api -f <fixture>` succeeds for every file in
+  `ci/`, and `helm package charts/tm-forum-api` produces a tarball without `ci/`.
+  `./lint.sh` and `./eval.sh` stay green.
 
 ### Step 4: Documentation, CHANGELOG, version bump
 - `charts/tm-forum-api/README.md.gotmpl`: new `## Storage backend` section before
