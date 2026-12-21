@@ -1,6 +1,6 @@
 # odrl-pap
 
-![Version: 2.11.8](https://img.shields.io/badge/Version-2.11.8-informational?style=flat-square) ![AppVersion: 1.9.3](https://img.shields.io/badge/AppVersion-1.9.3-informational?style=flat-square)
+![Version: 2.11.9](https://img.shields.io/badge/Version-2.11.9-informational?style=flat-square) ![AppVersion: 2.0.1](https://img.shields.io/badge/AppVersion-2.0.1-informational?style=flat-square)
 
 A Helm chart for running the odrl-pap on kubernetes.
 

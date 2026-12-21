@@ -143,3 +143,42 @@ tmf-ui: the container, the same as a sidecar of the all-in-one or in a deploymen
     {{- toYaml . | nindent 4 }}
   {{- end }}
 {{- end -}}
+
+{{/*
+Access-policy filter: the ACCESS_POLICY_* env entries for defaultConfig.accessPolicy, nothing unless enabled.
+Unset keys are skipped so the app default applies; `false` is rendered. Takes the root context.
+*/}}
+{{- define "tmforum.accessPolicy.env" -}}
+{{- $accessPolicy := .Values.defaultConfig.accessPolicy | default dict -}}
+{{- if eq (toString $accessPolicy.enabled) "true" -}}
+{{- $envNames := dict
+  "mode" "ACCESS_POLICY_MODE"
+  "defaultDecision" "ACCESS_POLICY_DEFAULT_DECISION"
+  "legacyBindings" "ACCESS_POLICY_LEGACY_BINDINGS"
+  "pdp.url" "ACCESS_POLICY_PDP_URL"
+  "pdp.path" "ACCESS_POLICY_PDP_PATH"
+  "pdp.timeout" "ACCESS_POLICY_PDP_TIMEOUT"
+  "jwt.jwksUri" "ACCESS_POLICY_JWT_JWKS_URI"
+  "jwt.issuer" "ACCESS_POLICY_JWT_ISSUER"
+  "jwt.audience" "ACCESS_POLICY_JWT_AUDIENCE"
+  "jwt.identityClaim" "ACCESS_POLICY_JWT_IDENTITY_CLAIM"
+  "audit.enabled" "ACCESS_POLICY_AUDIT_ENABLED"
+  "audit.listDetail" "ACCESS_POLICY_AUDIT_LIST_DETAIL" -}}
+- name: ACCESS_POLICY_ENABLED
+  value: "true"
+{{- range $path, $envName := $envNames }}
+{{- $value := $accessPolicy }}
+{{- range $key := splitList "." $path }}
+{{- if kindIs "map" $value }}
+{{- $value = index $value $key }}
+{{- else }}
+{{- $value = "" }}
+{{- end }}
+{{- end }}
+{{- if and (not (kindIs "invalid" $value)) (ne (toString $value) "") }}
+- name: {{ $envName }}
+  value: {{ $value | quote }}
+{{- end }}
+{{- end }}
+{{- end -}}
+{{- end -}}

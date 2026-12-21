@@ -1,5 +1,19 @@
 {{ if not .Values.allInOne.enabled }}
 {{- range .Values.apis }}
+{{- $metricsEnabled := "" }}
+{{- $metricsPath := "" }}
+{{- if .prometheus }}
+{{- $metricsEnabled = .prometheus.enabled }}
+{{- $metricsPath = .prometheus.path }}
+{{- end }}
+{{- with $.Values.defaultConfig.prometheus }}
+{{- if or (kindIs "invalid" $metricsEnabled) (eq (toString $metricsEnabled) "") }}
+{{- $metricsEnabled = .enabled }}
+{{- end }}
+{{- if not $metricsPath }}
+{{- $metricsPath = .path }}
+{{- end }}
+{{- end }}
 ---
 apiVersion: apps/v1
 kind: Deployment
@@ -49,12 +63,9 @@ spec:
         {{- end }}
         {{- end }}
       annotations:
-        {{- if .prometheus }}
-        prometheus.io/scrape: {{ .prometheus.enabled | quote }}
-        prometheus.io/path: {{ .prometheus.path }}
-        {{- else if $.Values.defaultConfig.prometheus }}
-        prometheus.io/scrape: {{ $.Values.defaultConfig.prometheus.enabled | quote }}
-        prometheus.io/path: {{ $.Values.defaultConfig.prometheus.path }}
+        {{- if or .prometheus $.Values.defaultConfig.prometheus }}
+        prometheus.io/scrape: {{ $metricsEnabled | quote }}
+        prometheus.io/path: {{ $metricsPath }}
         {{- end }}
         {{- if .endpointsPort }}
         prometheus.io/port: {{ .endpointsPort }}
@@ -156,14 +167,9 @@ spec:
             - name: MICRONAUT_SERVER_PORT
               value: {{ $.Values.defaultConfig.port | quote }}
             {{- end }}
-            {{- if .prometheus }}
-            {{- if .prometheus.enabled }}
+            {{- if and (not (kindIs "invalid" $metricsEnabled)) (ne (toString $metricsEnabled) "") }}
             - name: MICRONAUT_METRICS_ENABLED
-              value: {{ .prometheus.enabled | quote }}
-            {{- end }}
-            {{- else if $.Values.defaultConfig.prometheus.enabled }}
-            - name: MICRONAUT_METRICS_ENABLED
-              value: {{ $.Values.defaultConfig.prometheus.enabled | quote }}
+              value: {{ $metricsEnabled | quote }}
             {{- end }}
             - name: ENDPOINTS_HEALTH_ENABLED
               value: "true"
@@ -228,13 +234,14 @@ spec:
             - name: GENERAL_COUNT_HEADER
               value: {{ $.Values.defaultConfig.countHeader | quote }}
             {{- end }}
-            {{- if $.Values.defaultConfig.replaceOnUpdate }}
+            {{- $replaceOnUpdate := $.Values.defaultConfig.replaceOnUpdate }}
+            {{- if and (not (kindIs "invalid" $replaceOnUpdate)) (ne (toString $replaceOnUpdate) "") }}
             - name: GENERAL_REPLACE_ON_UPDATE
-              value: {{ $.Values.defaultConfig.replaceOnUpdate | quote }}
+              value: {{ $replaceOnUpdate | quote }}
             {{- end }}
             {{- if $.Values.redis.enabled }}
             - name: MICRONAUT_ENVIRONMENTS
-              value: redis
+              value: {{ concat (list "redis") ($.Values.defaultConfig.environments | default list) | uniq | join "," }}
             - name: REDIS_URI
               value: {{ $.Values.redis.cacheConfig.uri | quote }}
             - name: REDIS_CACHES_ENTITIES_EXPIRE_AFTER_WRITE
@@ -247,7 +254,7 @@ spec:
               value: {{ $.Values.defaultConfig.cache.subscriptions.expireAfterAccess | quote }}
             {{- else }}
             - name: MICRONAUT_ENVIRONMENTS
-              value: in-memory
+              value: {{ concat (list "in-memory") ($.Values.defaultConfig.environments | default list) | uniq | join "," }}
             - name: MICRONAUT_CACHES_ENTITIES_MAXIMUM_SIZE
               value: {{ $.Values.defaultConfig.cache.entities.maximumSize | quote}}
             - name: MICRONAUT_CACHES_ENTITIES_EXPIRE_AFTER_WRITE
@@ -275,6 +282,9 @@ spec:
             - name: ENDPOINTS_HEALTH_BROKER_ALLOWED_RESPONSE_CODES
               value: {{ $.Values.health.broker.allowedResponseCodes | quote }}
             {{- end }}
+            {{- with include "tmforum.accessPolicy.env" $ }}
+            {{- . | nindent 12 }}
+            {{- end }}
             {{- if .additionalEnvVars }}
             {{- with .additionalEnvVars }}
             {{- toYaml . | nindent 12 }}
@@ -284,6 +294,17 @@ spec:
             {{- toYaml . | nindent 12 }}
             {{- end }}
             {{- end }}
+          {{- if .envFrom }}
+          {{- with .envFrom }}
+          envFrom:
+            {{- toYaml . | nindent 12 }}
+          {{- end }}
+          {{- else if $.Values.defaultConfig.envFrom }}
+          {{- with $.Values.defaultConfig.envFrom }}
+          envFrom:
+            {{- toYaml . | nindent 12 }}
+          {{- end }}
+          {{- end }}
           {{- if .resources }}
           resources:
             {{- toYaml .resources | nindent 12 }}
