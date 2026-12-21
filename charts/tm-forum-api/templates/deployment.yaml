@@ -282,6 +282,9 @@ spec:
             - name: ENDPOINTS_HEALTH_BROKER_ALLOWED_RESPONSE_CODES
               value: {{ $.Values.health.broker.allowedResponseCodes | quote }}
             {{- end }}
+            {{- with include "tmforum.accessPolicy.env" $ }}
+            {{- . | nindent 12 }}
+            {{- end }}
             {{- if .additionalEnvVars }}
             {{- with .additionalEnvVars }}
             {{- toYaml . | nindent 12 }}
