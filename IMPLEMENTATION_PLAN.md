@@ -3,7 +3,7 @@
 ## Overview
 Close the three `tm-forum-api` gaps that stop the Data Space Connector from enabling the
 TMForum access-policy filter through values alone. The work: make `defaultConfig.replaceOnUpdate`
-settable to `false`, add a `defaultConfig.environments` list appended to `MICRONAUT_ENVIRONMENTS`,
+and `prometheus.enabled` settable to `false`, add a `defaultConfig.environments` list appended to `MICRONAUT_ENVIRONMENTS`,
 add a `defaultConfig.accessPolicy` block that renders the `ACCESS_POLICY_*` env vars, and add
 `defaultConfig.envFrom`. Every change is additive. With default values the render must be
 byte-identical to `main` (chart 0.20.0).
@@ -35,7 +35,7 @@ Ground rules for every step (see `AGENTS.md`):
 
 ## Steps
 
-### Step 1: Gate `GENERAL_REPLACE_ON_UPDATE` on definedness, not truth
+### Step 1: Gate optional bools (`GENERAL_REPLACE_ON_UPDATE`, `MICRONAUT_METRICS_ENABLED`) on definedness
 Files: `charts/tm-forum-api/templates/deployment.yaml` (~L231),
 `charts/tm-forum-api/templates/deploy-all-in-one.yaml` (~L130), `CHANGELOG.md`.
 
@@ -51,14 +51,25 @@ Files: `charts/tm-forum-api/templates/deployment.yaml` (~L231),
 - Leave the `values.yaml` default as is (null, L206). Update its comment to say that unset keeps
   the app/profile default, and that `false` is rendered (needed on Scorpio < 6 with
   `application-scorpio.yaml`).
-- Audit the other `if $.Values.defaultConfig.*` / `if .<key>` gates in both templates for the same
-  bug. Expected result, which the step must confirm: `replaceOnUpdate` is the only optional
-  *boolean* passed through as a value. `prometheus.enabled` is already rendered under its parent map
-  gate, and `health.broker.enabled`, `redis.enabled`, `ui.enabled` and `apiProxy.enabled` are
-  feature toggles where false correctly means off. Record the result in the PR body.
+- Apply the same definedness gate to `MICRONAUT_METRICS_ENABLED`. It is gated on truth today:
+  `deployment.yaml` L159-167 (`{{- if .prometheus.enabled }}` / `{{- else if
+  $.Values.defaultConfig.prometheus.enabled }}`) and `deploy-all-in-one.yaml` L88. So
+  `prometheus.enabled: false` drops the variable and Micronaut keeps metrics on, while the pod
+  annotation says `prometheus.io/scrape: "false"`. In `deployment.yaml` the per-API value wins when
+  it is defined (including `false`), otherwise fall back to `defaultConfig.prometheus.enabled`; a
+  per-API `prometheus` map without `enabled` must fall back too, not render nothing. The default
+  (`true`) still renders `value: "true"`, so the default render is unchanged. The CHANGELOG entry
+  states that `prometheus.enabled: false` now actually disables metrics.
+- Then audit every remaining `if $.Values.defaultConfig.*` / `if .<key>` gate in both templates.
+  For each, check whether the value is passed through to the app (env var, annotation, arg) and
+  whether `false` or `0` is a meaningful setting; if so, it needs the definedness gate as well.
+  Gates that switch a whole feature or resource on and off may stay truthy. Record each gate and
+  the decision taken in the PR body.
 - Acceptance: the default render-diff is empty. `--set defaultConfig.replaceOnUpdate=false` renders
-  `value: "false"`, and `=true` renders `"true"`, both in split mode and with
-  `--set allInOne.enabled=true`.
+  `value: "false"`, and `=true` renders `"true"`; `--set defaultConfig.prometheus.enabled=false`
+  renders `MICRONAUT_METRICS_ENABLED="false"`. All checked in split mode and with
+  `--set allInOne.enabled=true`; in split mode also check a per-API `prometheus.enabled: false`
+  override (values file with one `apis[]` entry).
 
 ### Step 2: Add `defaultConfig.environments` appended to `MICRONAUT_ENVIRONMENTS`
 Files: `values.yaml`, `templates/deployment.yaml` (~L236/L249),
@@ -118,9 +129,21 @@ Files: `values.yaml`, `templates/_helpers.tpl`, `templates/deployment.yaml`,
   Step 1 definedness pattern for the booleans (`legacyBindings`, `audit.enabled`), so `false` is
   rendered. Keep the env-var names as named data in one place, e.g. a dict that maps the value path
   to the env name and is ranged over, rather than 13 copy-pasted blocks.
-- Both templates: `include "tmforum.accessPolicy.env" $ | nindent 12` in the `env:` list, placed
-  **before** the `additionalEnvVars` block. A user's explicit `additionalEnvVars` entry still comes
-  last, as today.
+- Both templates: include the helper in the `env:` list, placed before the `additionalEnvVars`
+  block. Do NOT write `include ... | nindent 12` directly: `nindent` on an empty string still emits
+  a newline plus 12 spaces, so the default render would gain a whitespace-only line. Use a pattern
+  that emits nothing when the helper is empty (verified with `helm template`):
+  ```gotemplate
+  {{- with include "tmforum.accessPolicy.env" $ }}
+  {{- . | nindent 12 }}
+  {{- end }}
+  ```
+- Overriding is done through the values, not through duplicate env names. Helm's strategic-merge
+  patch keys `env` by `name`, so two entries with the same name get lost or flap on upgrade, and
+  newer API servers warn about them. State in the `values.yaml` comment and in the CHANGELOG entry
+  (Steps 1 and 3) that a variable now set through `replaceOnUpdate`, `prometheus.enabled` or
+  `accessPolicy` must be removed from `additionalEnvVars`. The connector's current overlay sets
+  `ACCESS_POLICY_*` and `GENERAL_REPLACE_ON_UPDATE` there, so this is the migration note it needs.
 - Do not add a render-time `required`/`fail` for a missing `pdp.url`. The app's
   `AccessPolicyConfigurationGuard` already rejects bad combinations at startup, and `./eval.sh` must
   keep rendering with the defaults.
