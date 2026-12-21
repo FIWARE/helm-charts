@@ -146,6 +146,8 @@ defaultConfig:
   additionalEnvVars:
     - name: API_EXTENSION_ENABLED
       value: "true"
+  # -- configMapRef/secretRef sources for the tmforum container, e.g. further ACCESS_POLICY_* keys from a ConfigMap owned by an umbrella chart. Explicit env entries win on name clashes, so chart-rendered settings override these
+  envFrom: []
 
   # -- configuration to be used for the image of the container
   image:

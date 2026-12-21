@@ -184,6 +184,12 @@ spec:
             {{- toYaml . | nindent 12 }}
             {{- end }}
             {{- end }}
+          {{- if $.Values.defaultConfig.envFrom }}
+          {{- with $.Values.defaultConfig.envFrom }}
+          envFrom:
+            {{- toYaml . | nindent 12 }}
+          {{- end }}
+          {{- end }}
 
           {{- if  $.Values.defaultConfig.resources }}
           resources:
