@@ -156,14 +156,16 @@ spec:
             - name: MICRONAUT_SERVER_PORT
               value: {{ $.Values.defaultConfig.port | quote }}
             {{- end }}
+            {{- $metricsEnabled := "" }}
             {{- if .prometheus }}
-            {{- if .prometheus.enabled }}
-            - name: MICRONAUT_METRICS_ENABLED
-              value: {{ .prometheus.enabled | quote }}
+            {{- $metricsEnabled = .prometheus.enabled }}
             {{- end }}
-            {{- else if $.Values.defaultConfig.prometheus.enabled }}
+            {{- if and (or (kindIs "invalid" $metricsEnabled) (eq (toString $metricsEnabled) "")) $.Values.defaultConfig.prometheus }}
+            {{- $metricsEnabled = $.Values.defaultConfig.prometheus.enabled }}
+            {{- end }}
+            {{- if and (not (kindIs "invalid" $metricsEnabled)) (ne (toString $metricsEnabled) "") }}
             - name: MICRONAUT_METRICS_ENABLED
-              value: {{ $.Values.defaultConfig.prometheus.enabled | quote }}
+              value: {{ $metricsEnabled | quote }}
             {{- end }}
             - name: ENDPOINTS_HEALTH_ENABLED
               value: "true"
@@ -228,9 +230,10 @@ spec:
             - name: GENERAL_COUNT_HEADER
               value: {{ $.Values.defaultConfig.countHeader | quote }}
             {{- end }}
-            {{- if $.Values.defaultConfig.replaceOnUpdate }}
+            {{- $replaceOnUpdate := $.Values.defaultConfig.replaceOnUpdate }}
+            {{- if and (not (kindIs "invalid" $replaceOnUpdate)) (ne (toString $replaceOnUpdate) "") }}
             - name: GENERAL_REPLACE_ON_UPDATE
-              value: {{ $.Values.defaultConfig.replaceOnUpdate | quote }}
+              value: {{ $replaceOnUpdate | quote }}
             {{- end }}
             {{- if $.Values.redis.enabled }}
             - name: MICRONAUT_ENVIRONMENTS
