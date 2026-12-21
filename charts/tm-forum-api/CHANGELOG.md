@@ -16,6 +16,8 @@
   `ACCESS_POLICY_ENABLED="true"` plus one `ACCESS_POLICY_*` variable per set key (`mode`, `defaultDecision`,
   `legacyBindings`, `pdp.*`, `jwt.*`, `audit.*`); unset keys keep the app default, `false` is rendered. Off by
   default, so nothing changes for existing releases.
+- New `defaultConfig.envFrom` list (per entry of `apis[]` too), rendered as `envFrom` on the tmforum container, so
+  an umbrella chart can supply settings from a ConfigMap or Secret it owns. Explicit `env` entries win on name clashes.
 - Migration: if you set `GENERAL_REPLACE_ON_UPDATE`, `MICRONAUT_METRICS_ENABLED` or `ACCESS_POLICY_*` through
   `additionalEnvVars`, remove it there and use `defaultConfig.replaceOnUpdate` / `prometheus.enabled` /
   `accessPolicy` instead. Otherwise the container gets the variable twice, which the API server warns about and
