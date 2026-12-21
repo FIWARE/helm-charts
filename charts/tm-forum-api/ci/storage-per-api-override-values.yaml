@@ -1,0 +1,22 @@
+# PostgreSQL by default; one API switches to Orion-LD, one overrides only the database,
+# one has no postgresql key at all and keeps the defaults.
+defaultConfig:
+  storageBackend: postgresql
+  postgresql:
+    host: postgres.db.svc.cluster.local
+    database: tmforum
+    user: tmforum
+    existingSecret: tmforum-postgres
+apis:
+  - name: party-catalog
+    image: tmforum-party-catalog
+    basePath: /tmf-api/party/v4
+    storageBackend: orion-ld
+  - name: customer-bill-management
+    image: tmforum-customer-bill-management
+    basePath: /tmf-api/customerBillManagement/v4
+    postgresql:
+      database: billing
+  - name: customer-management
+    image: tmforum-customer-management
+    basePath: /tmf-api/customerManagement/v4

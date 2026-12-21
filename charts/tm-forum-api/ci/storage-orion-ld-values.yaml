@@ -1,0 +1,6 @@
+# Orion-LD backend: NGSI-LD env and broker health stay, no POSTGRES_* env.
+defaultConfig:
+  storageBackend: orion-ld
+health:
+  broker:
+    enabled: true

@@ -1,0 +1,8 @@
+# Scorpio backend, also named in environments: it is deduplicated, not rejected.
+defaultConfig:
+  storageBackend: scorpio
+  environments:
+    - scorpio
+    - foo
+redis:
+  enabled: true
