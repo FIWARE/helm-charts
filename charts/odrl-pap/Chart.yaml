@@ -1,7 +1,7 @@
 apiVersion: v2
 name: odrl-pap
-version: 2.11.8
-appVersion: 1.9.3
+version: 2.11.9
+appVersion: 2.0.1
 kubeVersion: '>= 1.19-0'
 description: A Helm chart for running the odrl-pap on kubernetes.
 icon: https://fiware.github.io/catalogue/img/fiware.png
