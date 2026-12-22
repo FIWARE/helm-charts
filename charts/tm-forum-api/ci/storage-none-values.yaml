@@ -1,0 +1,4 @@
+# Opting out of a backend entirely, the render of chart versions before 0.21.0. For a deployment
+# that pins a tmforum-api image older than 3.x and does not want the app's scorpio profile.
+defaultConfig:
+  storageBackend: ""

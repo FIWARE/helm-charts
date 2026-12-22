@@ -94,9 +94,13 @@ tmforum-api 3.x stores its entities in exactly one backend, named through `defau
 | `orion-ld` | an Orion-LD broker at `defaultConfig.ngsiLd.url` |
 | `scorpio` | a Scorpio broker at `defaultConfig.ngsiLd.url` |
 
-Set it when running 3.x. It is empty by default, and then nothing storage-related is rendered, so existing
-releases are unchanged. With no backend named and an `ngsiLd.url` other than `http://localhost:1026` (the shipped
-default is `http://context-broker:1026`), 3.x aborts at startup.
+It defaults to `scorpio`, the backend this chart has always pointed at: with no backend named and an `ngsiLd.url`
+other than `http://localhost:1026` (the shipped default is `http://context-broker:1026`), 3.x aborts at startup.
+
+Naming a backend also activates the application's profile for it, which carries that backend's dialect. On
+`scorpio` that dialect is the one Scorpio 6 needs, so a deployment against an older Scorpio - or one pinning a
+tmforum-api image older than 3.x, where the profile is also present - sets `defaultConfig.replaceOnUpdate: false`
+next to it. `storageBackend: ""` names no backend at all and renders exactly what chart versions before 0.21.0 did.
 
 PostgreSQL. The chart does not deploy the database. The password, and optionally the user, is read from an existing
 Secret:
@@ -112,7 +116,8 @@ defaultConfig:
 ```
 
 With `postgresql`, the `ngsiLd` settings and `health.broker` are ignored: none of the `MICRONAUT_HTTP_SERVICES_*`
-or `ENDPOINTS_HEALTH_BROKER_*` variables is rendered. Unset keys of `postgresql` keep the app default.
+or `ENDPOINTS_HEALTH_BROKER_*` variables is rendered. Unset keys of `postgresql` keep the app default, including
+`outboxLease`, which bounds how long one instance may take to deliver a batch of the notification outbox.
 
 NGSI-LD, e.g. Scorpio:
 
@@ -138,8 +143,6 @@ unset are not rendered, so the app default applies:
 
 ```yaml
 defaultConfig:
-  # tmforum-api 3.x needs the storage backend named
-  storageBackend: scorpio
   accessPolicy:
     enabled: true
     pdp:
@@ -241,6 +244,7 @@ Settings the block does not cover can come from a ConfigMap or Secret through `d
 | defaultConfig.postgresql.database | string | `nil` | database name (POSTGRES_DB) |
 | defaultConfig.postgresql.existingSecret | string | `""` | existing Secret holding the password, and the user if userKey is set; no password is rendered without it |
 | defaultConfig.postgresql.host | string | `nil` | database host (POSTGRES_HOST) |
+| defaultConfig.postgresql.outboxLease | string | `nil` | how long one instance may take to deliver a batch of the notification outbox before another claims the same rows again, e.g. `20m` (TMFORUM_OUTBOX_LEASE, app default 10m). Raise it when an event reaches more than ~224 hubs, or when the timeouts of the `notifications` http client are raised |
 | defaultConfig.postgresql.passwordKey | string | `"password"` | key in existingSecret holding the password (POSTGRES_PASSWORD) |
 | defaultConfig.postgresql.pool.initialSize | string | `nil` | initial size of the connection pool (POSTGRES_POOL_INITIAL_SIZE) |
 | defaultConfig.postgresql.pool.maxAcquireTime | string | `nil` | maximum time to acquire a connection, ISO-8601, e.g. `PT10S` (POSTGRES_POOL_MAX_ACQUIRE_TIME) |
@@ -266,7 +270,7 @@ Settings the block does not cover can come from a ConfigMap or Secret through `d
 | defaultConfig.revisionHistoryLimit | int | `3` | number of old replicas to be retained |
 | defaultConfig.serverHost | string | `"http://tm-forum-api-svc:8080"` | host that the tm-forum api can be reached at |
 | defaultConfig.sidecars | list | `[]` | additional sidecars for the deployment, if required |
-| defaultConfig.storageBackend | string | `""` | storage backend of tmforum-api 3.x: `postgresql`, `orion-ld` or `scorpio`, overridable per entry of `apis`. Unset renders nothing, but 3.x aborts at startup when no backend is named and ngsiLd.url is not `http://localhost:1026` |
+| defaultConfig.storageBackend | string | `"scorpio"` | storage backend of tmforum-api 3.x: `scorpio` (default), `orion-ld` or `postgresql`, overridable per entry of `apis`. Naming it also activates the app's profile for that backend, e.g. the Scorpio query dialect, which on Scorpio < 6 needs `replaceOnUpdate: false`. Set it to `""` to name none, as chart versions before 0.21.0 did; 3.x then aborts at startup unless ngsiLd.url is `http://localhost:1026` |
 | defaultConfig.tolerations | list | `[]` | tolerations template ref: ref: https://kubernetes.io/docs/concepts/configuration/taint-and-toleration/ |
 | defaultConfig.topologySpreadConstraints | list | `[]` | topology spread constraints template ref: https://kubernetes.io/docs/concepts/scheduling-eviction/topology-spread-constraints/ |
 | defaultConfig.updateStrategy.rollingUpdate | object | `{"maxSurge":1,"maxUnavailable":0}` | new pods will be added gradually |

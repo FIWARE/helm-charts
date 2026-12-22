@@ -17,6 +17,7 @@ defaultConfig:
       maxCreateConnectionTime: PT5S
     # large enough that a float formatting bug would render 1e+06
     statementTimeout: 1000000
+    outboxLease: 20m
 health:
   broker:
     enabled: true

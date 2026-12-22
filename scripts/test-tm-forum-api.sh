@@ -43,6 +43,7 @@ readonly EXPECTATIONS=(
     'storage-postgresql|*|env|POSTGRES_POOL_MAX_ACQUIRE_TIME="PT10S"'
     'storage-postgresql|*|env|POSTGRES_POOL_MAX_CREATE_CONNECTION_TIME="PT5S"'
     'storage-postgresql|*|env|POSTGRES_STATEMENT_TIMEOUT="1000000"'
+    'storage-postgresql|*|env|TMFORUM_OUTBOX_LEASE="20m"'
     'storage-postgresql|*|noenv|MICRONAUT_HTTP_SERVICES_READ_TIMEOUT'
     'storage-postgresql|*|noenv|MICRONAUT_HTTP_SERVICES_NGSI_PATH'
     'storage-postgresql|*|noenv|MICRONAUT_HTTP_SERVICES_NGSI_URL'
@@ -50,6 +51,14 @@ readonly EXPECTATIONS=(
     'storage-postgresql|*|noenv|MICRONAUT_HTTP_SERVICES_NGSIHEALTH_PATH'
     'storage-postgresql|*|noenv|ENDPOINTS_HEALTH_BROKER_ENABLED'
     'storage-postgresql|*|noenv|ENDPOINTS_HEALTH_BROKER_ALLOWED_RESPONSE_CODES'
+
+    'storage-default|all-in-one|env|MICRONAUT_ENVIRONMENTS=in-memory,scorpio'
+    'storage-default|all-in-one|env|MICRONAUT_HTTP_SERVICES_NGSI_URL="http://context-broker:1026"'
+    'storage-default|all-in-one|noenv|POSTGRES_HOST'
+
+    'storage-none|*|env|MICRONAUT_ENVIRONMENTS=in-memory'
+    'storage-none|*|env|MICRONAUT_HTTP_SERVICES_NGSI_URL="http://context-broker:1026"'
+    'storage-none|*|noenv|POSTGRES_HOST'
 
     'storage-orion-ld|*|env|MICRONAUT_ENVIRONMENTS=in-memory,orion-ld'
     'storage-orion-ld|*|env|MICRONAUT_HTTP_SERVICES_NGSI_URL="http://context-broker:1026"'
@@ -79,6 +88,7 @@ readonly EXPECTATIONS=(
     'storage-all-in-one-postgresql|all-in-one|env|POSTGRES_DB="tmforum"'
     'storage-all-in-one-postgresql|all-in-one|env|POSTGRES_PASSWORD=secretKeyRef:tmforum-postgres/password'
     'storage-all-in-one-postgresql|all-in-one|noenv|MICRONAUT_HTTP_SERVICES_NGSI_URL'
+    'storage-all-in-one-postgresql|all-in-one|noenv|TMFORUM_OUTBOX_LEASE'
 )
 
 # Each row: --set argument | substring of the expected error message.

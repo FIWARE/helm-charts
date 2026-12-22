@@ -245,7 +245,7 @@ deduplicated. Takes `dict "root" "api"`.
 {{- end -}}
 
 {{/*
-POSTGRES_* env entries, nothing unless the storage backend is `postgresql`. `apis[].postgresql` is merged over
+POSTGRES_* env entries and the outbox lease, nothing unless the storage backend is `postgresql`. `apis[].postgresql` is merged over
 defaultConfig.postgresql; password, and user if `userKey` is set, come from `existingSecret`. Takes `dict "root" "api"`.
 */}}
 {{- define "tmforum.postgresql.env" -}}
@@ -262,7 +262,8 @@ defaultConfig.postgresql; password, and user if `userKey` is set, come from `exi
   "pool.maxSize" "POSTGRES_POOL_MAX_SIZE"
   "pool.maxAcquireTime" "POSTGRES_POOL_MAX_ACQUIRE_TIME"
   "pool.maxCreateConnectionTime" "POSTGRES_POOL_MAX_CREATE_CONNECTION_TIME"
-  "statementTimeout" "POSTGRES_STATEMENT_TIMEOUT" -}}
+  "statementTimeout" "POSTGRES_STATEMENT_TIMEOUT"
+  "outboxLease" "TMFORUM_OUTBOX_LEASE" -}}
 {{- $secretEnvNames := dict "passwordKey" "POSTGRES_PASSWORD" -}}
 {{- if $postgresql.userKey -}}
 {{- $_ := set $secretEnvNames "userKey" "POSTGRES_USER" -}}

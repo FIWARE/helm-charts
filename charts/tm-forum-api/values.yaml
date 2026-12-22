@@ -208,8 +208,8 @@ defaultConfig:
   replaceOnUpdate:
   # -- Additional Micronaut environments, appended after the cache environment and storageBackend. Prefer storageBackend to name the backend; rendering fails if this names a different one
   environments: []
-  # -- storage backend of tmforum-api 3.x: `postgresql`, `orion-ld` or `scorpio`, overridable per entry of `apis`. Unset renders nothing, but 3.x aborts at startup when no backend is named and ngsiLd.url is not `http://localhost:1026`
-  storageBackend: ""
+  # -- storage backend of tmforum-api 3.x: `scorpio` (default), `orion-ld` or `postgresql`, overridable per entry of `apis`. Naming it also activates the app's profile for that backend, e.g. the Scorpio query dialect, which on Scorpio < 6 needs `replaceOnUpdate: false`. Set it to `""` to name none, as chart versions before 0.21.0 did; 3.x then aborts at startup unless ngsiLd.url is `http://localhost:1026`
+  storageBackend: scorpio
   ## PostgreSQL connection, used only with storageBackend `postgresql`; `apis[].postgresql` is merged over it. Unset keys keep the app default.
   postgresql:
     # -- database host (POSTGRES_HOST)
@@ -237,6 +237,8 @@ defaultConfig:
       maxCreateConnectionTime:
     # -- statement timeout in milliseconds (POSTGRES_STATEMENT_TIMEOUT)
     statementTimeout:
+    # -- how long one instance may take to deliver a batch of the notification outbox before another claims the same rows again, e.g. `20m` (TMFORUM_OUTBOX_LEASE, app default 10m). Raise it when an event reaches more than ~224 hubs, or when the timeouts of the `notifications` http client are raised
+    outboxLease:
   ## access-policy filter (tmforum-api 3.1+), rendered as ACCESS_POLICY_* env vars. Unset keys are not rendered, so the app default applies.
   ## Do not also set ACCESS_POLICY_* in additionalEnvVars, a duplicate env name breaks the strategic-merge patch on upgrade.
   accessPolicy:

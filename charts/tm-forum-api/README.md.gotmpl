@@ -89,9 +89,13 @@ tmforum-api 3.x stores its entities in exactly one backend, named through `defau
 | `orion-ld` | an Orion-LD broker at `defaultConfig.ngsiLd.url` |
 | `scorpio` | a Scorpio broker at `defaultConfig.ngsiLd.url` |
 
-Set it when running 3.x. It is empty by default, and then nothing storage-related is rendered, so existing
-releases are unchanged. With no backend named and an `ngsiLd.url` other than `http://localhost:1026` (the shipped
-default is `http://context-broker:1026`), 3.x aborts at startup.
+It defaults to `scorpio`, the backend this chart has always pointed at: with no backend named and an `ngsiLd.url`
+other than `http://localhost:1026` (the shipped default is `http://context-broker:1026`), 3.x aborts at startup.
+
+Naming a backend also activates the application's profile for it, which carries that backend's dialect. On
+`scorpio` that dialect is the one Scorpio 6 needs, so a deployment against an older Scorpio - or one pinning a
+tmforum-api image older than 3.x, where the profile is also present - sets `defaultConfig.replaceOnUpdate: false`
+next to it. `storageBackend: ""` names no backend at all and renders exactly what chart versions before 0.21.0 did.
 
 PostgreSQL. The chart does not deploy the database. The password, and optionally the user, is read from an existing
 Secret:
@@ -107,7 +111,8 @@ defaultConfig:
 ```
 
 With `postgresql`, the `ngsiLd` settings and `health.broker` are ignored: none of the `MICRONAUT_HTTP_SERVICES_*`
-or `ENDPOINTS_HEALTH_BROKER_*` variables is rendered. Unset keys of `postgresql` keep the app default.
+or `ENDPOINTS_HEALTH_BROKER_*` variables is rendered. Unset keys of `postgresql` keep the app default, including
+`outboxLease`, which bounds how long one instance may take to deliver a batch of the notification outbox.
 
 NGSI-LD, e.g. Scorpio:
 
@@ -133,8 +138,6 @@ unset are not rendered, so the app default applies:
 
 ```yaml
 defaultConfig:
-  # tmforum-api 3.x needs the storage backend named
-  storageBackend: scorpio
   accessPolicy:
     enabled: true
     pdp:
