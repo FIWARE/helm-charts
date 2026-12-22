@@ -80,6 +80,25 @@ jobs:
       - name: Render fixture and diff against golden files
         run: bash scripts/test-common.sh
 
+  # render tests for the storage backends of tm-forum-api
+  tm-forum-api-tests:
+
+    runs-on: ubuntu-latest
+    needs:
+      - lint
+
+    steps:
+      - uses: actions/checkout@v2
+
+      - uses: azure/setup-helm@v4
+        with:
+          version: '${{ env.HELM_VERSION }}'
+
+      - name: Render fixtures and check the storage env
+        run: |
+          .github/build/install-kubeconform.sh
+          bash scripts/test-tm-forum-api.sh
+
   # Requires a semver label and bumps the version of every changed chart from its version on the
   # base branch, then regenerates the documentation. Bumping from the base branch makes the result the
   # same however often it runs, also on the pull requests of the appVersion bot, which bump the
@@ -89,6 +108,7 @@ jobs:
       - lint
       - eval
       - common-tests
+      - tm-forum-api-tests
     uses: FIWARE/github-workflows/.github/workflows/chart-pr.yml@v1
     permissions:
       contents: write

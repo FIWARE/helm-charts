@@ -193,7 +193,7 @@ defaultConfig:
     # -- should it be enabled; `false` also renders MICRONAUT_METRICS_ENABLED=false (do not also set that variable in additionalEnvVars)
     enabled: true
 
-  # --  ngsi-ld broker connection information
+  # -- ngsi-ld broker connection information, ignored with storageBackend `postgresql`
   ngsiLd:
     # -- timeout for requests ot the broker
     readTimeout: 30s
@@ -206,8 +206,39 @@ defaultConfig:
   countHeader:
   # -- When true, updateDomainEntity uses batchEntityUpsert replace (read-merge-write) instead of PATCH /attrs. Required for Scorpio 6.x which appends to array attributes on PATCH. Unset keeps the app/profile default; `false` is rendered too (needed on Scorpio < 6 with `application-scorpio.yaml`). Do not also set GENERAL_REPLACE_ON_UPDATE in additionalEnvVars
   replaceOnUpdate:
-  # -- Additional Micronaut environments, appended after the cache environment the chart picks (`redis` or `in-memory`), e.g. `scorpio`, `orion-ld` or `postgresql`. tmforum-api 3.x aborts startup when broker settings are configured and no backend environment is named
+  # -- Additional Micronaut environments, appended after the cache environment and storageBackend. Prefer storageBackend to name the backend; rendering fails if this names a different one
   environments: []
+  # -- storage backend of tmforum-api 3.x: `scorpio` (default), `orion-ld` or `postgresql`, overridable per entry of `apis`. Naming it also activates the app's profile for that backend, e.g. the Scorpio query dialect, which on Scorpio < 6 needs `replaceOnUpdate: false`. Set it to `""` to name none, as chart versions before 0.21.0 did; 3.x then aborts at startup unless ngsiLd.url is `http://localhost:1026`
+  storageBackend: scorpio
+  ## PostgreSQL connection, used only with storageBackend `postgresql`; `apis[].postgresql` is merged over it. Unset keys keep the app default.
+  postgresql:
+    # -- database host (POSTGRES_HOST)
+    host:
+    # -- database port (POSTGRES_PORT)
+    port:
+    # -- database name (POSTGRES_DB)
+    database:
+    # -- database user (POSTGRES_USER), ignored when userKey is set
+    user:
+    # -- existing Secret holding the password, and the user if userKey is set; no password is rendered without it
+    existingSecret: ""
+    # -- key in existingSecret holding the password (POSTGRES_PASSWORD)
+    passwordKey: password
+    # -- key in existingSecret holding the user (POSTGRES_USER); requires existingSecret
+    userKey: ""
+    pool:
+      # -- initial size of the connection pool (POSTGRES_POOL_INITIAL_SIZE)
+      initialSize:
+      # -- maximum size of the connection pool (POSTGRES_POOL_MAX_SIZE)
+      maxSize:
+      # -- maximum time to acquire a connection, ISO-8601, e.g. `PT10S` (POSTGRES_POOL_MAX_ACQUIRE_TIME)
+      maxAcquireTime:
+      # -- maximum time to create a connection, ISO-8601 (POSTGRES_POOL_MAX_CREATE_CONNECTION_TIME)
+      maxCreateConnectionTime:
+    # -- statement timeout in milliseconds (POSTGRES_STATEMENT_TIMEOUT)
+    statementTimeout:
+    # -- how long one instance may take to deliver a batch of the notification outbox before another claims the same rows again, e.g. `20m` (TMFORUM_OUTBOX_LEASE, app default 10m). Raise it when an event reaches more than ~224 hubs, or when the timeouts of the `notifications` http client are raised
+    outboxLease:
   ## access-policy filter (tmforum-api 3.1+), rendered as ACCESS_POLICY_* env vars. Unset keys are not rendered, so the app default applies.
   ## Do not also set ACCESS_POLICY_* in additionalEnvVars, a duplicate env name breaks the strategic-merge patch on upgrade.
   accessPolicy:
@@ -469,7 +500,7 @@ redis:
 
 ## controls the aspects of the health checks
 health:
-  ## broker related health checks
+  ## broker related health checks, ignored with storageBackend `postgresql`
   broker:
     # -- enable including the broker state in the service's health state
     enabled: false

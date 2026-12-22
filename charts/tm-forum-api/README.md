@@ -1,6 +1,6 @@
 # tm-forum-api
 
-![Version: 0.20.2](https://img.shields.io/badge/Version-0.20.2-informational?style=flat-square) ![AppVersion: 3.1.1](https://img.shields.io/badge/AppVersion-3.1.1-informational?style=flat-square)
+![Version: 0.21.0](https://img.shields.io/badge/Version-0.21.0-informational?style=flat-square) ![AppVersion: 3.1.1](https://img.shields.io/badge/AppVersion-3.1.1-informational?style=flat-square)
 A Helm chart for running the FIWARE TMForum-APIs
 
 ## Maintainers
@@ -84,6 +84,57 @@ In split mode the UI only finds the APIs at the base paths of the all-in-one: th
 (`/tmf-api/partyRoleManagement/v4`) differs from it (`/tmf-api/partyRole/v4`), and `document-management` is not
 deployed, so both show up as unreachable.
 
+## Storage backend
+
+tmforum-api 3.x stores its entities in exactly one backend, named through `defaultConfig.storageBackend`:
+
+| `storageBackend` | Stores in |
+|---|---|
+| `postgresql` | an external PostgreSQL database, configured in `defaultConfig.postgresql` |
+| `orion-ld` | an Orion-LD broker at `defaultConfig.ngsiLd.url` |
+| `scorpio` | a Scorpio broker at `defaultConfig.ngsiLd.url` |
+
+It defaults to `scorpio`, the backend this chart has always pointed at: with no backend named and an `ngsiLd.url`
+other than `http://localhost:1026` (the shipped default is `http://context-broker:1026`), 3.x aborts at startup.
+
+Naming a backend also activates the application's profile for it, which carries that backend's dialect. On
+`scorpio` that dialect is the one Scorpio 6 needs, so a deployment against an older Scorpio - or one pinning a
+tmforum-api image older than 3.x, where the profile is also present - sets `defaultConfig.replaceOnUpdate: false`
+next to it. `storageBackend: ""` names no backend at all and renders exactly what chart versions before 0.21.0 did.
+
+PostgreSQL. The chart does not deploy the database. The password, and optionally the user, is read from an existing
+Secret:
+
+```yaml
+defaultConfig:
+  storageBackend: postgresql
+  postgresql:
+    host: postgres.db.svc.cluster.local
+    database: tmforum
+    user: tmforum
+    existingSecret: tmforum-postgres   # key `password`, see passwordKey / userKey
+```
+
+With `postgresql`, the `ngsiLd` settings and `health.broker` are ignored: none of the `MICRONAUT_HTTP_SERVICES_*`
+or `ENDPOINTS_HEALTH_BROKER_*` variables is rendered. Unset keys of `postgresql` keep the app default, including
+`outboxLease`, which bounds how long one instance may take to deliver a batch of the notification outbox.
+
+NGSI-LD, e.g. Scorpio:
+
+```yaml
+defaultConfig:
+  storageBackend: scorpio
+  ngsiLd:
+    url: http://scorpio:9090
+```
+
+Every entry of `apis[]` can set its own `storageBackend`. Its `postgresql` block is merged over
+`defaultConfig.postgresql`, so e.g. only `database` can differ per API. The all-in-one uses `defaultConfig` only.
+
+`defaultConfig.environments` still exists for other Micronaut environments. Rendering fails if it names a backend
+other than `storageBackend`. Naming the same one is harmless. Do not set `POSTGRES_*` in `additionalEnvVars` as
+well: a duplicate env name breaks the upgrade patch.
+
 ## Access policy
 
 tmforum-api 3.1 can check every request against a policy decision point (e.g. the `odrl-pap` chart).
@@ -92,9 +143,6 @@ unset are not rendered, so the app default applies:
 
 ```yaml
 defaultConfig:
-  # tmforum-api 3.x needs the backend environment named
-  environments:
-    - scorpio
   accessPolicy:
     enabled: true
     pdp:
@@ -175,7 +223,7 @@ Settings the block does not cover can come from a ConfigMap or Secret through `d
 | defaultConfig.countHeader | string | `nil` | Name of the response header the target NGSI-LD broker uses to report the total number of entities matching a query. Default NGSILD-Results-Count |
 | defaultConfig.endpointsPort | int | `9090` | metrics and health port |
 | defaultConfig.envFrom | list | `[]` | configMapRef/secretRef sources for the tmforum container, e.g. further ACCESS_POLICY_* keys from a ConfigMap owned by an umbrella chart. Explicit env entries win on name clashes, so chart-rendered settings override these |
-| defaultConfig.environments | list | `[]` | Additional Micronaut environments, appended after the cache environment the chart picks (`redis` or `in-memory`), e.g. `scorpio`, `orion-ld` or `postgresql`. tmforum-api 3.x aborts startup when broker settings are configured and no backend environment is named |
+| defaultConfig.environments | list | `[]` | Additional Micronaut environments, appended after the cache environment and storageBackend. Prefer storageBackend to name the backend; rendering fails if this names a different one |
 | defaultConfig.image | object | `{"pullPolicy":"IfNotPresent","repository":"quay.io/fiware","tag":""}` | configuration to be used for the image of the container |
 | defaultConfig.image.pullPolicy | string | `"IfNotPresent"` | pull policy to be used |
 | defaultConfig.image.repository | string | `"quay.io/fiware"` | repository to get the container from |
@@ -187,12 +235,25 @@ Settings the block does not cover can come from a ConfigMap or Secret through `d
 | defaultConfig.livenessProbe.successThreshold | int | `1` |  |
 | defaultConfig.livenessProbe.timeoutSeconds | int | `30` |  |
 | defaultConfig.logLevel | string | `"INFO"` | log level of the api |
-| defaultConfig.ngsiLd | object | `{"path":"ngsi-ld/v1","readTimeout":"30s","url":"http://context-broker:1026"}` | ngsi-ld broker connection information |
+| defaultConfig.ngsiLd | object | `{"path":"ngsi-ld/v1","readTimeout":"30s","url":"http://context-broker:1026"}` | ngsi-ld broker connection information, ignored with storageBackend `postgresql` |
 | defaultConfig.ngsiLd.path | string | `"ngsi-ld/v1"` | base path for the ngsi-ld api |
 | defaultConfig.ngsiLd.readTimeout | string | `"30s"` | timeout for requests ot the broker |
 | defaultConfig.ngsiLd.url | string | `"http://context-broker:1026"` | address of the broker |
 | defaultConfig.nodeSelector | object | `{}` | selector template ref: https://kubernetes.io/docs/user-guide/node-selection/ |
 | defaultConfig.port | int | `8080` | port to be used for the app |
+| defaultConfig.postgresql.database | string | `nil` | database name (POSTGRES_DB) |
+| defaultConfig.postgresql.existingSecret | string | `""` | existing Secret holding the password, and the user if userKey is set; no password is rendered without it |
+| defaultConfig.postgresql.host | string | `nil` | database host (POSTGRES_HOST) |
+| defaultConfig.postgresql.outboxLease | string | `nil` | how long one instance may take to deliver a batch of the notification outbox before another claims the same rows again, e.g. `20m` (TMFORUM_OUTBOX_LEASE, app default 10m). Raise it when an event reaches more than ~224 hubs, or when the timeouts of the `notifications` http client are raised |
+| defaultConfig.postgresql.passwordKey | string | `"password"` | key in existingSecret holding the password (POSTGRES_PASSWORD) |
+| defaultConfig.postgresql.pool.initialSize | string | `nil` | initial size of the connection pool (POSTGRES_POOL_INITIAL_SIZE) |
+| defaultConfig.postgresql.pool.maxAcquireTime | string | `nil` | maximum time to acquire a connection, ISO-8601, e.g. `PT10S` (POSTGRES_POOL_MAX_ACQUIRE_TIME) |
+| defaultConfig.postgresql.pool.maxCreateConnectionTime | string | `nil` | maximum time to create a connection, ISO-8601 (POSTGRES_POOL_MAX_CREATE_CONNECTION_TIME) |
+| defaultConfig.postgresql.pool.maxSize | string | `nil` | maximum size of the connection pool (POSTGRES_POOL_MAX_SIZE) |
+| defaultConfig.postgresql.port | string | `nil` | database port (POSTGRES_PORT) |
+| defaultConfig.postgresql.statementTimeout | string | `nil` | statement timeout in milliseconds (POSTGRES_STATEMENT_TIMEOUT) |
+| defaultConfig.postgresql.user | string | `nil` | database user (POSTGRES_USER), ignored when userKey is set |
+| defaultConfig.postgresql.userKey | string | `""` | key in existingSecret holding the user (POSTGRES_USER); requires existingSecret |
 | defaultConfig.priorityClassName | string | `""` | priority class to be assigned to the pods ref: https://kubernetes.io/docs/concepts/scheduling-eviction/pod-priority-preemption/ |
 | defaultConfig.prometheus | object | `{"enabled":true,"path":"/prometheus"}` | configuration for proemtheus metrics |
 | defaultConfig.prometheus.enabled | bool | `true` | should it be enabled; `false` also renders MICRONAUT_METRICS_ENABLED=false (do not also set that variable in additionalEnvVars) |
@@ -209,6 +270,7 @@ Settings the block does not cover can come from a ConfigMap or Secret through `d
 | defaultConfig.revisionHistoryLimit | int | `3` | number of old replicas to be retained |
 | defaultConfig.serverHost | string | `"http://tm-forum-api-svc:8080"` | host that the tm-forum api can be reached at |
 | defaultConfig.sidecars | list | `[]` | additional sidecars for the deployment, if required |
+| defaultConfig.storageBackend | string | `"scorpio"` | storage backend of tmforum-api 3.x: `scorpio` (default), `orion-ld` or `postgresql`, overridable per entry of `apis`. Naming it also activates the app's profile for that backend, e.g. the Scorpio query dialect, which on Scorpio < 6 needs `replaceOnUpdate: false`. Set it to `""` to name none, as chart versions before 0.21.0 did; 3.x then aborts at startup unless ngsiLd.url is `http://localhost:1026` |
 | defaultConfig.tolerations | list | `[]` | tolerations template ref: ref: https://kubernetes.io/docs/concepts/configuration/taint-and-toleration/ |
 | defaultConfig.topologySpreadConstraints | list | `[]` | topology spread constraints template ref: https://kubernetes.io/docs/concepts/scheduling-eviction/topology-spread-constraints/ |
 | defaultConfig.updateStrategy.rollingUpdate | object | `{"maxSurge":1,"maxUnavailable":0}` | new pods will be added gradually |

@@ -1,0 +1,3 @@
+# Nothing set: the chart's own default backend, `scorpio`, is named and the broker env stays.
+allInOne:
+  enabled: true

@@ -1,4 +1,6 @@
 {{- if .Values.allInOne.enabled }}
+{{- $storage := dict "root" $ "api" (dict) }}
+{{- $backend := include "tmforum.storage.backend" $storage }}
 apiVersion: apps/v1
 kind: Deployment
 metadata:
@@ -97,6 +99,7 @@ spec:
               value: {{ $.Values.defaultConfig.logLevel | quote}}
             {{- end }}
 
+            {{- if ne $backend "postgresql" }}
             {{- if  $.Values.defaultConfig.ngsiLd }}
             {{- if $.Values.defaultConfig.ngsiLd.readTimeout }}
             - name: MICRONAUT_HTTP_SERVICES_READ_TIMEOUT
@@ -109,6 +112,7 @@ spec:
             {{- if $.Values.defaultConfig.ngsiLd.url }}
             - name: MICRONAUT_HTTP_SERVICES_NGSI_URL
               value: {{ $.Values.defaultConfig.ngsiLd.url | quote }}
+            {{- end }}
             {{- end }}
             {{- end }}
 
@@ -135,7 +139,7 @@ spec:
             {{- end }}
             {{- if $.Values.redis.enabled }}
             - name: MICRONAUT_ENVIRONMENTS
-              value: {{ concat (list "redis") ($.Values.defaultConfig.environments | default list) | uniq | join "," }}
+              value: {{ include "tmforum.micronautEnvironments" $storage }}
             - name: REDIS_URI
               value: {{ $.Values.redis.cacheConfig.uri | quote }}
             - name: REDIS_CACHES_ENTITIES_EXPIRE_AFTER_WRITE
@@ -148,7 +152,7 @@ spec:
               value: {{ $.Values.defaultConfig.cache.subscriptions.expireAfterAccess | quote }}
             {{- else }}
             - name: MICRONAUT_ENVIRONMENTS
-              value: {{ concat (list "in-memory") ($.Values.defaultConfig.environments | default list) | uniq | join "," }}
+              value: {{ include "tmforum.micronautEnvironments" $storage }}
             - name: MICRONAUT_CACHES_ENTITIES_MAXIMUM_SIZE
               value: {{ $.Values.defaultConfig.cache.entities.maximumSize | quote}}
             - name: MICRONAUT_CACHES_ENTITIES_EXPIRE_AFTER_WRITE
@@ -162,7 +166,7 @@ spec:
             - name: MICRONAUT_CACHES_SUBSCRIPTIONS_EXPIRE_AFTER_ACCESS
               value: {{ $.Values.defaultConfig.cache.subscriptions.expireAfterAccess | quote}}
             {{- end }}
-            {{- if $.Values.health.broker.enabled }}
+            {{- if and $.Values.health.broker.enabled (ne $backend "postgresql") }}
             - name: MICRONAUT_HTTP_SERVICES_NGSIHEALTH_URL
             {{- if $.Values.health.broker.urlOverride }}
               value: {{ $.Values.health.broker.urlOverride | quote }}
@@ -177,6 +181,9 @@ spec:
               value: {{ $.Values.health.broker.allowedResponseCodes | quote }}
             {{- end }}
             {{- with include "tmforum.accessPolicy.env" $ }}
+            {{- . | nindent 12 }}
+            {{- end }}
+            {{- with include "tmforum.postgresql.env" $storage }}
             {{- . | nindent 12 }}
             {{- end }}
             {{- if $.Values.defaultConfig.additionalEnvVars }}

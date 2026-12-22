@@ -173,15 +173,22 @@ Version bump and publishing use the reusable workflows of
 - Optional values are gated with a doubled `{{- if X }}{{- with X }}`. That drops booleans set to
   `false`. For an optional bool, gate on definedness:
   `and (not (kindIs "invalid" $v)) (ne (toString $v) "")`.
-- `MICRONAUT_ENVIRONMENTS` is chart-rendered: `redis` or `in-memory` from `redis.enabled`.
+- `MICRONAUT_ENVIRONMENTS` is chart-rendered by `tmforum.micronautEnvironments`: the cache environment
+  (`redis` or `in-memory` from `redis.enabled`), then the storage backend, then
+  `defaultConfig.environments`, deduplicated.
+- Storage backend: `defaultConfig.storageBackend`, default `scorpio`, overridable per entry of `apis[]`,
+  resolved by `tmforum.storage.backend`. It `fail`s on an unknown backend and when
+  `defaultConfig.environments` names a different one. `postgresql` suppresses the broker env
+  (`MICRONAUT_HTTP_SERVICES_{READ_TIMEOUT,NGSI_*,NGSIHEALTH_*}`, `ENDPOINTS_HEALTH_BROKER_*`) and renders
+  `tmforum.postgresql.env` instead (`POSTGRES_*`, `TMFORUM_OUTBOX_LEASE`; password and optionally user from
+  `postgresql.existingSecret`). `storageBackend: ""` names none, the pre-0.21.0 render. Naming a backend
+  activates the app's profile for it, so `scorpio` brings its query dialect, which on Scorpio < 6 needs
+  `defaultConfig.replaceOnUpdate: false` - that profile is in 2.x images too.
+- Env entries from a values tree come from `tmforum.env.fromPaths` (dotted path -> env name, unset leaves
+  skipped, `false` rendered, whole floats as integers, optional `secretKeyRef` group); `accessPolicy` and
+  `postgresql` both use it.
+- Render tests: `bash scripts/test-tm-forum-api.sh` checks the fixtures in `charts/tm-forum-api/ci/`
+  against an expectations table and the `fail` messages; CI runs it in `check.yml`.
 - `CHANGELOG.md` is hand-written, one `## <version>` section per release.
 - The app's config classes live upstream in FIWARE/tmforum-api, e.g.
   `access-policy/src/main/java/org/fiware/tmforum/accesspolicy/AccessPolicyProperties.java`.
-
-## In-flight: TMForum access-policy values (ticket 218)
-> Temporary section. Step 5 of `IMPLEMENTATION_PLAN.md` deletes it.
-
-`tm-forum-api` 0.20.0 → 0.21.0 (label `minor`). New `defaultConfig` keys: `environments`,
-`accessPolicy` (helper `tmforum.accessPolicy.env`), `envFrom`. `replaceOnUpdate=false` must
-render. The default render must be byte-identical to `main`. `accessPolicy.legacyBindings`
-defaults to TRUE in the app, so unset keys are never rendered.
