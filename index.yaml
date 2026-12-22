@@ -614,6 +614,36 @@ entries:
   business-api-ecosystem:
   - apiVersion: v2
     appVersion: 2026.10.20
+    created: "2026-12-22T12:25:58.826098395Z"
+    dependencies:
+    - name: common
+      repository: https://fiware.github.io/helm-charts
+      version: 0.1.2
+    description: A Helm chart for running the FIWARE business API ecosystem (FIWARE
+      Marketplace) on Kubernetes
+    digest: 75ab35d26e1c225e85c1c0124b66bbef4f7c8e5bff842b4445479becb7477b54
+    home: https://business-api-ecosystem.readthedocs.io/en/latest/
+    icon: https://fiware.github.io/catalogue/img/fiware.png
+    keywords:
+    - fiware
+    - marketplace
+    - bae
+    - tmforum
+    maintainers:
+    - email: dennis.wendland@fiware.org
+      name: dwendland
+    - email: stefan.wiedemann@seamware.com
+      name: wistefan
+    - email: francisco.delavega@seamware.com
+      name: fdelavega
+    name: business-api-ecosystem
+    sources:
+    - https://github.com/FIWARE-TMForum/Business-API-Ecosystem
+    urls:
+    - https://github.com/FIWARE/helm-charts/releases/download/business-api-ecosystem-1.4.1/business-api-ecosystem-1.4.1.tgz
+    version: 1.4.1
+  - apiVersion: v2
+    appVersion: 2026.10.20
     created: "2026-12-22T07:58:51.840982959Z"
     dependencies:
     - name: common
@@ -17465,4 +17495,4 @@ entries:
     urls:
     - https://github.com/FIWARE/helm-charts/releases/download/vcverifier-2.3.0/vcverifier-2.3.0.tgz
     version: 2.3.0
-generated: "2026-12-22T12:22:36.915657122Z"
+generated: "2026-12-22T12:25:58.826935821Z"
