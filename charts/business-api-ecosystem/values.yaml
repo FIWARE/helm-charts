@@ -525,19 +525,64 @@ bizEcosystemLogicProxy:
     ## -- affinity template
     ## ref: https://kubernetes.io/docs/concepts/configuration/assign-pod-node/#affinity-and-anti-affinity
     affinity: {}
-    ## -- liveness and readiness probes
+    ## -- liveness, readiness and startup probes
     # ref: https://kubernetes.io/docs/concepts/workloads/pods/pod-lifecycle/#container-probes
+    # `type` picks the handler: httpGet, tcpSocket, exec or grpc. Only the map of the chosen type is used,
+    # and a missing `port` defaults to `bizEcosystemLogicProxy.port`.
+    # The defaults probe GET /version over HTTP. Newer logic proxy images also serve /health/live
+    # (process only) and /health/ready (checks MongoDB), e.g. `httpGet.path: /health/ready`.
+    # Example of a TCP probe: `type: tcpSocket`.
     livenessProbe:
+      # -- handler type: httpGet, tcpSocket, exec or grpc
+      type: httpGet
+      httpGet:
+        # -- path requested by the probe
+        path: /version
+        # -- scheme used by the probe, HTTP or HTTPS (HTTPS when TLS is enabled in the proxy)
+        scheme: HTTP
+        # -- port, defaults to the container port
+        port: ""
+        # -- extra request headers, list of name/value
+        httpHeaders: []
+      tcpSocket:
+        # -- port, defaults to the container port
+        port: ""
+      exec:
+        # -- command to run
+        command: []
+      grpc:
+        # -- port, defaults to the container port
+        port: ""
+        # -- name of the gRPC service to check
+        service: ""
       initialDelaySeconds: 20
       periodSeconds: 5
       successThreshold: 1
       failureThreshold: 10
       timeoutSeconds: 5
     readinessProbe:
+      type: httpGet
+      httpGet: {path: /version, scheme: HTTP, port: "", httpHeaders: []}
+      tcpSocket: {port: ""}
+      exec: {command: []}
+      grpc: {port: "", service: ""}
       initialDelaySeconds: 15
       periodSeconds: 5
       successThreshold: 1
       failureThreshold: 10
+      timeoutSeconds: 5
+    ## -- startup probe. While it has not succeeded, liveness and readiness are not run, so a slow start
+    ## (e.g. waiting for MongoDB) is not killed half way. Disabled by default.
+    startupProbe:
+      # -- should the startup probe be configured
+      enabled: false
+      type: httpGet
+      httpGet: {path: /version, scheme: HTTP, port: "", httpHeaders: []}
+      tcpSocket: {port: ""}
+      exec: {command: []}
+      grpc: {port: "", service: ""}
+      periodSeconds: 5
+      failureThreshold: 24
       timeoutSeconds: 5
 
   ## -- ingress configuration
