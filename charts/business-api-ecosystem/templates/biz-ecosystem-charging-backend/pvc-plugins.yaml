@@ -4,9 +4,9 @@ apiVersion: v1
 metadata:
   name: {{ include "bizEcosystemChargingBackend.fullname" . }}-plugins
   namespace: {{ $.Release.Namespace | quote }}
-  {{- with .Values.bizEcosystemChargingBackend.plugins.annotations  }}
+  {{- with .Values.bizEcosystemChargingBackend.plugins.annotations }}
   annotations:
-  {{ toYaml . | indent 4 }}
+    {{- toYaml . | nindent 4 }}
   {{- end }}
   labels:
     {{- include "bizEcosystemChargingBackend.labels" . | nindent 4 }}
@@ -15,7 +15,7 @@ spec:
   storageClassName: {{ .Values.bizEcosystemChargingBackend.plugins.storageClass | quote }}
   {{- end }}
   accessModes:
-    - ReadWriteOnce
+    {{- toYaml (.Values.bizEcosystemChargingBackend.plugins.accessModes | default (list "ReadWriteOnce")) | nindent 4 }}
   resources:
     requests:
       storage: {{ .Values.bizEcosystemChargingBackend.plugins.size | quote }}
@@ -24,19 +24,20 @@ kind: PersistentVolumeClaim
 apiVersion: v1
 metadata:
   name: {{ include "bizEcosystemChargingBackend.fullname" . }}-inst-plugins
-  {{- with .Values.bizEcosystemChargingBackend.plugins.annotations  }}
+  namespace: {{ $.Release.Namespace | quote }}
+  {{- with (.Values.bizEcosystemChargingBackend.plugins.installed.annotations | default .Values.bizEcosystemChargingBackend.plugins.annotations) }}
   annotations:
-  {{ toYaml . | indent 4 }}
+    {{- toYaml . | nindent 4 }}
   {{- end }}
   labels:
     {{- include "bizEcosystemChargingBackend.labels" . | nindent 4 }}
 spec:
-  {{- if .Values.bizEcosystemChargingBackend.plugins.storageClass }}
-  storageClassName: {{ .Values.bizEcosystemChargingBackend.plugins.storageClass | quote }}
+  {{- if (.Values.bizEcosystemChargingBackend.plugins.installed.storageClass | default .Values.bizEcosystemChargingBackend.plugins.storageClass) }}
+  storageClassName: {{ .Values.bizEcosystemChargingBackend.plugins.installed.storageClass | default .Values.bizEcosystemChargingBackend.plugins.storageClass | quote }}
   {{- end }}
   accessModes:
-    - ReadWriteOnce
+    {{- toYaml (.Values.bizEcosystemChargingBackend.plugins.installed.accessModes | default .Values.bizEcosystemChargingBackend.plugins.accessModes | default (list "ReadWriteOnce")) | nindent 4 }}
   resources:
     requests:
-      storage: {{ .Values.bizEcosystemChargingBackend.plugins.size | quote }}
+      storage: {{ .Values.bizEcosystemChargingBackend.plugins.installed.size | default .Values.bizEcosystemChargingBackend.plugins.size | quote }}
 {{- end }}
