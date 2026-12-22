@@ -288,3 +288,80 @@ which uses this chart's legacy per-component fullname behavior
         {{- printf "%s-certs" (include "bizEcosystemChargingBackend.fullname" .) -}}
     {{- end -}}
 {{- end -}}
+
+{{/*
+Kind of the logic proxy workload: StatefulSet (default, kept for compatibility
+with existing releases) or Deployment, case-insensitive; always returns the canonical name. The proxy keeps no local state, so
+Deployment is the correct kind; the default will change in a future major.
+*/}}
+{{- define "bizEcosystemLogicProxy.workloadKind" -}}
+{{- $kinds := dict "statefulset" "StatefulSet" "deployment" "Deployment" -}}
+{{- $raw := default "StatefulSet" .Values.bizEcosystemLogicProxy.workloadKind -}}
+{{- $kind := get $kinds (lower (toString $raw)) -}}
+{{- if not $kind -}}
+{{- fail (printf "bizEcosystemLogicProxy.workloadKind must be StatefulSet or Deployment (case-insensitive), got %q" (toString $raw)) -}}
+{{- end -}}
+{{- $kind -}}
+{{- end }}
+
+{{/*
+Fails when the charging backend runs several replicas on storage that cannot be
+shared. The media directories (bills, private assets) are always written to the
+local filesystem: S3 (AWS_ENABLED) only takes the public assets, so it does not
+remove the need for a ReadWriteMany volume.
+*/}}
+{{- define "bizEcosystemChargingBackend.validateStorage" -}}
+{{- $cb := .Values.bizEcosystemChargingBackend -}}
+{{- if gt (int $cb.deployment.replicaCount) 1 -}}
+{{- if and $cb.media.enabled (not (has "ReadWriteMany" ($cb.media.accessModes | default (list "ReadWriteOnce")))) -}}
+{{- fail "bizEcosystemChargingBackend.deployment.replicaCount > 1 needs bizEcosystemChargingBackend.media.accessModes to include ReadWriteMany: bills and private assets are always stored locally (S3 only covers public assets)" -}}
+{{- end -}}
+{{- if and $cb.plugins.enabled (not (has "ReadWriteMany" ($cb.plugins.accessModes | default (list "ReadWriteOnce")))) -}}
+{{- fail "bizEcosystemChargingBackend.deployment.replicaCount > 1 needs bizEcosystemChargingBackend.plugins.accessModes (and plugins.installed.accessModes) to include ReadWriteMany" -}}
+{{- end -}}
+{{- if and $cb.plugins.enabled $cb.plugins.installed.accessModes (not (has "ReadWriteMany" $cb.plugins.installed.accessModes)) -}}
+{{- fail "bizEcosystemChargingBackend.deployment.replicaCount > 1 needs bizEcosystemChargingBackend.plugins.installed.accessModes to include ReadWriteMany" -}}
+{{- end -}}
+{{- end -}}
+{{- end }}
+
+{{/*
+Renders one container probe of the logic proxy.
+Expects a dict with `probe` (the probe values) and `port` (the container port, used when the handler sets none).
+`probe.type` selects the handler (httpGet, tcpSocket, exec or grpc) and the matching map holds its settings.
+The timing fields (initialDelaySeconds, periodSeconds, ...) are only rendered when set.
+*/}}
+{{- define "bizEcosystemLogicProxy.probe" -}}
+{{- $probe := .probe -}}
+{{- $type := $probe.type | default "httpGet" -}}
+{{- if eq $type "httpGet" }}
+httpGet:
+  path: {{ $probe.httpGet.path | default "/version" }}
+  port: {{ $probe.httpGet.port | default $.port }}
+  scheme: {{ $probe.httpGet.scheme | default "HTTP" }}
+  {{- with $probe.httpGet.httpHeaders }}
+  httpHeaders:
+    {{- toYaml . | nindent 4 }}
+  {{- end }}
+{{- else if eq $type "tcpSocket" }}
+tcpSocket:
+  port: {{ ($probe.tcpSocket | default dict).port | default $.port }}
+{{- else if eq $type "exec" }}
+exec:
+  command:
+    {{- toYaml $probe.exec.command | nindent 4 }}
+{{- else if eq $type "grpc" }}
+grpc:
+  port: {{ ($probe.grpc | default dict).port | default $.port }}
+  {{- with ($probe.grpc | default dict).service }}
+  service: {{ . | quote }}
+  {{- end }}
+{{- else }}
+{{- fail (printf "bizEcosystemLogicProxy probe type must be httpGet, tcpSocket, exec or grpc, got %q" $type) }}
+{{- end }}
+{{- range $k := list "initialDelaySeconds" "periodSeconds" "successThreshold" "failureThreshold" "timeoutSeconds" "terminationGracePeriodSeconds" }}
+{{- if hasKey $probe $k }}
+{{ $k }}: {{ index $probe $k }}
+{{- end }}
+{{- end }}
+{{- end }}

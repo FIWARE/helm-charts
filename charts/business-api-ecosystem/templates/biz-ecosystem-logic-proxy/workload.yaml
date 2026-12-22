@@ -1,16 +1,22 @@
 {{- if .Values.bizEcosystemLogicProxy.enabled -}}
 apiVersion: apps/v1
-kind: StatefulSet
+kind: {{ include "bizEcosystemLogicProxy.workloadKind" . }}
 metadata:
   name: {{ include "bizEcosystemLogicProxy.fullname" . }}
   namespace: {{ $.Release.Namespace | quote }}
   labels:
     {{- include "bizEcosystemLogicProxy.labels" . | nindent 4 }}
 spec:
+  {{- if eq (include "bizEcosystemLogicProxy.workloadKind" .) "StatefulSet" }}
   serviceName: {{ include "bizEcosystemLogicProxy.fullname" . }}
+  {{- end }}
   replicas: {{ .Values.bizEcosystemLogicProxy.statefulset.replicaCount }}
   revisionHistoryLimit: {{ .Values.bizEcosystemLogicProxy.statefulset.revisionHistoryLimit }}
+  {{- if eq (include "bizEcosystemLogicProxy.workloadKind" .) "StatefulSet" }}
   updateStrategy:
+  {{- else }}
+  strategy:
+  {{- end }}
   {{- with .Values.bizEcosystemLogicProxy.statefulset.updateStrategy }}
   {{- toYaml . | nindent 4 }}
   {{- end }}
@@ -90,24 +96,15 @@ spec:
           securityContext:
             {{- toYaml . | nindent 12 }}
           {{- end }}
+          {{- $lp := .Values.bizEcosystemLogicProxy }}
+          {{- if $lp.statefulset.startupProbe.enabled }}
+          startupProbe:
+            {{- include "bizEcosystemLogicProxy.probe" (dict "probe" $lp.statefulset.startupProbe "port" $lp.port) | trim | nindent 12 }}
+          {{- end }}
           livenessProbe:
-            httpGet:
-              path: /version
-              port: {{ .Values.bizEcosystemLogicProxy.port}}
-            initialDelaySeconds: {{ .Values.bizEcosystemLogicProxy.statefulset.livenessProbe.initialDelaySeconds }}
-            periodSeconds: {{ .Values.bizEcosystemLogicProxy.statefulset.livenessProbe.periodSeconds }}
-            successThreshold: {{ .Values.bizEcosystemLogicProxy.statefulset.livenessProbe.successThreshold }}
-            failureThreshold: {{ .Values.bizEcosystemLogicProxy.statefulset.livenessProbe.failureThreshold }}
-            timeoutSeconds: {{ .Values.bizEcosystemLogicProxy.statefulset.livenessProbe.timeoutSeconds }}
+            {{- include "bizEcosystemLogicProxy.probe" (dict "probe" $lp.statefulset.livenessProbe "port" $lp.port) | trim | nindent 12 }}
           readinessProbe:
-            httpGet:
-              path: /version
-              port: {{ .Values.bizEcosystemLogicProxy.port}}
-            initialDelaySeconds: {{ .Values.bizEcosystemLogicProxy.statefulset.readinessProbe.initialDelaySeconds }}
-            periodSeconds: {{ .Values.bizEcosystemLogicProxy.statefulset.readinessProbe.periodSeconds }}
-            successThreshold: {{ .Values.bizEcosystemLogicProxy.statefulset.readinessProbe.successThreshold }}
-            failureThreshold: {{ .Values.bizEcosystemLogicProxy.statefulset.readinessProbe.failureThreshold }}
-            timeoutSeconds: {{ .Values.bizEcosystemLogicProxy.statefulset.readinessProbe.timeoutSeconds }}
+            {{- include "bizEcosystemLogicProxy.probe" (dict "probe" $lp.statefulset.readinessProbe "port" $lp.port) | trim | nindent 12 }}
           {{- if or .Values.bizEcosystemLogicProxy.theme.enabled .Values.bizEcosystemLogicProxy.token.enabled .Values.bizEcosystemLogicProxy.extraVolumeMounts }}
           volumeMounts:
           {{- if .Values.bizEcosystemLogicProxy.extraVolumeMounts }}

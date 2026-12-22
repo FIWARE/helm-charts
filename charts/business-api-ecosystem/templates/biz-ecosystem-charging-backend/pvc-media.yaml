@@ -4,9 +4,9 @@ apiVersion: v1
 metadata:
   name: {{ include "bizEcosystemChargingBackend.fullname" . }}-media-assets
   namespace: {{ $.Release.Namespace | quote }}
-  {{- with .Values.bizEcosystemChargingBackend.media.annotations  }}
+  {{- with .Values.bizEcosystemChargingBackend.media.annotations }}
   annotations:
-  {{ toYaml . | indent 4 }}
+    {{- toYaml . | nindent 4 }}
   {{- end }}
   labels:
     {{- include "bizEcosystemChargingBackend.labels" . | nindent 4 }}
@@ -15,7 +15,7 @@ spec:
   storageClassName: {{ .Values.bizEcosystemChargingBackend.media.storageClass | quote }}
   {{- end }}
   accessModes:
-    - ReadWriteOnce
+    {{- toYaml (.Values.bizEcosystemChargingBackend.media.accessModes | default (list "ReadWriteOnce")) | nindent 4 }}
   resources:
     requests:
       storage: {{ .Values.bizEcosystemChargingBackend.media.size | quote }}
@@ -24,9 +24,10 @@ kind: PersistentVolumeClaim
 apiVersion: v1
 metadata:
   name: {{ include "bizEcosystemChargingBackend.fullname" . }}-media-bills
-  {{- with .Values.bizEcosystemChargingBackend.media.annotations  }}
+  namespace: {{ $.Release.Namespace | quote }}
+  {{- with .Values.bizEcosystemChargingBackend.media.annotations }}
   annotations:
-  {{ toYaml . | indent 4 }}
+    {{- toYaml . | nindent 4 }}
   {{- end }}
   labels:
     {{- include "bizEcosystemChargingBackend.labels" . | nindent 4 }}
@@ -35,7 +36,7 @@ spec:
   storageClassName: {{ .Values.bizEcosystemChargingBackend.media.storageClass | quote }}
   {{- end }}
   accessModes:
-    - ReadWriteOnce
+    {{- toYaml (.Values.bizEcosystemChargingBackend.media.accessModes | default (list "ReadWriteOnce")) | nindent 4 }}
   resources:
     requests:
       storage: {{ .Values.bizEcosystemChargingBackend.media.size | quote }}

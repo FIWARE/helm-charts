@@ -271,12 +271,26 @@ bizEcosystemChargingBackend:
   plugins:
     ## -- Enable the PVC for plugins storage
     enabled: false
-    ## -- Size of the PVC
+    ## -- Size of the PVC (plugin files dropped by the operator, mounted at src/plugins)
     size: 4Gi
     ## -- StorageClass for the PVC. If empty, the cluster default StorageClass is used
     storageClass: ''
-    ## -- Annotations
+    # -- Access modes of the PVC. ReadWriteMany is required when the charging backend runs more than one replica
+    accessModes:
+      - ReadWriteOnce
+    # -- Annotations
     annotations: {}
+    # -- PVC of the installed plugins (code already installed, mounted at src/wstore/asset_manager/resource_plugins/plugins).
+    # Every empty key falls back to the value of the same key above.
+    installed:
+      # -- Size of the PVC
+      size: ''
+      # -- StorageClass for the PVC
+      storageClass: ''
+      # -- Access modes of the PVC
+      accessModes: []
+      # -- Annotations
+      annotations: {}
     ## -- IDM Admin username
     idmUser: admin
     ## -- IDM Admin password
@@ -290,8 +304,20 @@ bizEcosystemChargingBackend:
     size: 8Gi
     # -- StorageClass for the PVC. If empty, the cluster default StorageClass is used
     storageClass: ''
+    # -- Access modes of the PVC. With more than one replica ReadWriteMany is required: bills and private assets are
+    # always stored locally (S3 only takes the public assets), so S3 does not replace it
+    accessModes:
+      - ReadWriteOnce
     # -- Annotations
     annotations: {}
+  # -- PodDisruptionBudget of the charging backend. With a ReadWriteOnce volume and one replica, a budget blocks node drains
+  podDisruptionBudget:
+    # -- create the PodDisruptionBudget
+    enabled: false
+    # -- minimum number of available pods, takes precedence over maxUnavailable
+    minAvailable: ""
+    # -- maximum number of unavailable pods
+    maxUnavailable: 1
 
   # -- port that the charging backend container uses
   port: 8006
@@ -447,7 +473,21 @@ bizEcosystemLogicProxy:
   ## ref: https://kubernetes.io/docs/tasks/configure-pod-container/security-context/
   securityContext: {}
 
-  ## -- statefulset specific configuration
+  # -- kind of workload that runs the logic proxy: StatefulSet (default, kept for existing releases) or Deployment (case-insensitive).
+  # The proxy keeps no local state, so Deployment is the right kind; the default will change in a future major version.
+  # Switching an existing release deletes the old workload and creates the new one (short downtime).
+  # The settings below are read from `statefulset` for both kinds.
+  workloadKind: StatefulSet
+  # -- PodDisruptionBudget of the logic proxy
+  # ref: https://kubernetes.io/docs/tasks/run-application/configure-pdb/
+  podDisruptionBudget:
+    # -- create the PodDisruptionBudget
+    enabled: false
+    # -- minimum number of available pods, takes precedence over maxUnavailable
+    minAvailable: ""
+    # -- maximum number of unavailable pods
+    maxUnavailable: 1
+  ## -- statefulset specific configuration (also used when workloadKind is Deployment)
   statefulset:
     ## -- initial number of target replications, can be different if autoscaling is enabled
     replicaCount: 1
@@ -485,19 +525,64 @@ bizEcosystemLogicProxy:
     ## -- affinity template
     ## ref: https://kubernetes.io/docs/concepts/configuration/assign-pod-node/#affinity-and-anti-affinity
     affinity: {}
-    ## -- liveness and readiness probes
+    ## -- liveness, readiness and startup probes
     # ref: https://kubernetes.io/docs/concepts/workloads/pods/pod-lifecycle/#container-probes
+    # `type` picks the handler: httpGet, tcpSocket, exec or grpc. Only the map of the chosen type is used,
+    # and a missing `port` defaults to `bizEcosystemLogicProxy.port`.
+    # The defaults probe GET /version over HTTP. Newer logic proxy images also serve /health/live
+    # (process only) and /health/ready (checks MongoDB), e.g. `httpGet.path: /health/ready`.
+    # Example of a TCP probe: `type: tcpSocket`.
     livenessProbe:
+      # -- handler type: httpGet, tcpSocket, exec or grpc
+      type: httpGet
+      httpGet:
+        # -- path requested by the probe
+        path: /version
+        # -- scheme used by the probe, HTTP or HTTPS (HTTPS when TLS is enabled in the proxy)
+        scheme: HTTP
+        # -- port, defaults to the container port
+        port: ""
+        # -- extra request headers, list of name/value
+        httpHeaders: []
+      tcpSocket:
+        # -- port, defaults to the container port
+        port: ""
+      exec:
+        # -- command to run
+        command: []
+      grpc:
+        # -- port, defaults to the container port
+        port: ""
+        # -- name of the gRPC service to check
+        service: ""
       initialDelaySeconds: 20
       periodSeconds: 5
       successThreshold: 1
       failureThreshold: 10
       timeoutSeconds: 5
     readinessProbe:
+      type: httpGet
+      httpGet: {path: /version, scheme: HTTP, port: "", httpHeaders: []}
+      tcpSocket: {port: ""}
+      exec: {command: []}
+      grpc: {port: "", service: ""}
       initialDelaySeconds: 15
       periodSeconds: 5
       successThreshold: 1
       failureThreshold: 10
+      timeoutSeconds: 5
+    ## -- startup probe. While it has not succeeded, liveness and readiness are not run, so a slow start
+    ## (e.g. waiting for MongoDB) is not killed half way. Disabled by default.
+    startupProbe:
+      # -- should the startup probe be configured
+      enabled: false
+      type: httpGet
+      httpGet: {path: /version, scheme: HTTP, port: "", httpHeaders: []}
+      tcpSocket: {port: ""}
+      exec: {command: []}
+      grpc: {port: "", service: ""}
+      periodSeconds: 5
+      failureThreshold: 24
       timeoutSeconds: 5
 
   ## -- ingress configuration

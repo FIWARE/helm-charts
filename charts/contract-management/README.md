@@ -1,6 +1,6 @@
 # contract-management
 
-![Version: 3.6.7](https://img.shields.io/badge/Version-3.6.7-informational?style=flat-square) ![AppVersion: 3.5.4](https://img.shields.io/badge/AppVersion-3.5.4-informational?style=flat-square)
+![Version: 3.6.8](https://img.shields.io/badge/Version-3.6.8-informational?style=flat-square) ![AppVersion: 3.8.0](https://img.shields.io/badge/AppVersion-3.8.0-informational?style=flat-square)
 
 A Helm chart for running the contract-management on kubernetes.
 
