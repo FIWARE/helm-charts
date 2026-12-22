@@ -324,3 +324,44 @@ remove the need for a ReadWriteMany volume.
 {{- end -}}
 {{- end -}}
 {{- end }}
+
+{{/*
+Renders one container probe of the logic proxy.
+Expects a dict with `probe` (the probe values) and `port` (the container port, used when the handler sets none).
+`probe.type` selects the handler (httpGet, tcpSocket, exec or grpc) and the matching map holds its settings.
+The timing fields (initialDelaySeconds, periodSeconds, ...) are only rendered when set.
+*/}}
+{{- define "bizEcosystemLogicProxy.probe" -}}
+{{- $probe := .probe -}}
+{{- $type := $probe.type | default "httpGet" -}}
+{{- if eq $type "httpGet" }}
+httpGet:
+  path: {{ $probe.httpGet.path | default "/version" }}
+  port: {{ $probe.httpGet.port | default $.port }}
+  scheme: {{ $probe.httpGet.scheme | default "HTTP" }}
+  {{- with $probe.httpGet.httpHeaders }}
+  httpHeaders:
+    {{- toYaml . | nindent 4 }}
+  {{- end }}
+{{- else if eq $type "tcpSocket" }}
+tcpSocket:
+  port: {{ ($probe.tcpSocket | default dict).port | default $.port }}
+{{- else if eq $type "exec" }}
+exec:
+  command:
+    {{- toYaml $probe.exec.command | nindent 4 }}
+{{- else if eq $type "grpc" }}
+grpc:
+  port: {{ ($probe.grpc | default dict).port | default $.port }}
+  {{- with ($probe.grpc | default dict).service }}
+  service: {{ . | quote }}
+  {{- end }}
+{{- else }}
+{{- fail (printf "bizEcosystemLogicProxy probe type must be httpGet, tcpSocket, exec or grpc, got %q" $type) }}
+{{- end }}
+{{- range $k := list "initialDelaySeconds" "periodSeconds" "successThreshold" "failureThreshold" "timeoutSeconds" "terminationGracePeriodSeconds" }}
+{{- if hasKey $probe $k }}
+{{ $k }}: {{ index $probe $k }}
+{{- end }}
+{{- end }}
+{{- end }}

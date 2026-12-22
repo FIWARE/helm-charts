@@ -1,6 +1,6 @@
 # business-api-ecosystem
 
-![Version: 1.4.0](https://img.shields.io/badge/Version-1.4.0-informational?style=flat-square) ![AppVersion: 2026.10.20](https://img.shields.io/badge/AppVersion-2026.10.20-informational?style=flat-square)
+![Version: 1.4.1](https://img.shields.io/badge/Version-1.4.1-informational?style=flat-square) ![AppVersion: 2026.10.20](https://img.shields.io/badge/AppVersion-2026.10.20-informational?style=flat-square)
 
 A Helm chart for running the FIWARE business API ecosystem (FIWARE Marketplace) on Kubernetes
 
@@ -192,20 +192,51 @@ A Helm chart for running the FIWARE business API ecosystem (FIWARE Marketplace) 
 | bizEcosystemLogicProxy.statefulset.image.pullPolicy | string | `"IfNotPresent"` |  |
 | bizEcosystemLogicProxy.statefulset.image.repository | string | `"fiware/biz-ecosystem-logic-proxy"` |  |
 | bizEcosystemLogicProxy.statefulset.image.tag | string | `"11.25.3"` |  |
+| bizEcosystemLogicProxy.statefulset.livenessProbe.exec.command | list | `[]` | command to run |
 | bizEcosystemLogicProxy.statefulset.livenessProbe.failureThreshold | int | `10` |  |
+| bizEcosystemLogicProxy.statefulset.livenessProbe.grpc.port | string | `""` | port, defaults to the container port |
+| bizEcosystemLogicProxy.statefulset.livenessProbe.grpc.service | string | `""` | name of the gRPC service to check |
+| bizEcosystemLogicProxy.statefulset.livenessProbe.httpGet.httpHeaders | list | `[]` | extra request headers, list of name/value |
+| bizEcosystemLogicProxy.statefulset.livenessProbe.httpGet.path | string | `"/version"` | path requested by the probe |
+| bizEcosystemLogicProxy.statefulset.livenessProbe.httpGet.port | string | `""` | port, defaults to the container port |
+| bizEcosystemLogicProxy.statefulset.livenessProbe.httpGet.scheme | string | `"HTTP"` | scheme used by the probe, HTTP or HTTPS (HTTPS when TLS is enabled in the proxy) |
 | bizEcosystemLogicProxy.statefulset.livenessProbe.initialDelaySeconds | int | `20` |  |
 | bizEcosystemLogicProxy.statefulset.livenessProbe.periodSeconds | int | `5` |  |
 | bizEcosystemLogicProxy.statefulset.livenessProbe.successThreshold | int | `1` |  |
+| bizEcosystemLogicProxy.statefulset.livenessProbe.tcpSocket.port | string | `""` | port, defaults to the container port |
 | bizEcosystemLogicProxy.statefulset.livenessProbe.timeoutSeconds | int | `5` |  |
+| bizEcosystemLogicProxy.statefulset.livenessProbe.type | string | `"httpGet"` | handler type: httpGet, tcpSocket, exec or grpc |
 | bizEcosystemLogicProxy.statefulset.nodeSelector | object | `{}` |  |
 | bizEcosystemLogicProxy.statefulset.priorityClassName | string | `""` | priority class to be assigned to the pods ref: https://kubernetes.io/docs/concepts/scheduling-eviction/pod-priority-preemption/ |
+| bizEcosystemLogicProxy.statefulset.readinessProbe.exec.command | list | `[]` |  |
 | bizEcosystemLogicProxy.statefulset.readinessProbe.failureThreshold | int | `10` |  |
+| bizEcosystemLogicProxy.statefulset.readinessProbe.grpc.port | string | `""` |  |
+| bizEcosystemLogicProxy.statefulset.readinessProbe.grpc.service | string | `""` |  |
+| bizEcosystemLogicProxy.statefulset.readinessProbe.httpGet.httpHeaders | list | `[]` |  |
+| bizEcosystemLogicProxy.statefulset.readinessProbe.httpGet.path | string | `"/version"` |  |
+| bizEcosystemLogicProxy.statefulset.readinessProbe.httpGet.port | string | `""` |  |
+| bizEcosystemLogicProxy.statefulset.readinessProbe.httpGet.scheme | string | `"HTTP"` |  |
 | bizEcosystemLogicProxy.statefulset.readinessProbe.initialDelaySeconds | int | `15` |  |
 | bizEcosystemLogicProxy.statefulset.readinessProbe.periodSeconds | int | `5` |  |
 | bizEcosystemLogicProxy.statefulset.readinessProbe.successThreshold | int | `1` |  |
+| bizEcosystemLogicProxy.statefulset.readinessProbe.tcpSocket.port | string | `""` |  |
 | bizEcosystemLogicProxy.statefulset.readinessProbe.timeoutSeconds | int | `5` |  |
+| bizEcosystemLogicProxy.statefulset.readinessProbe.type | string | `"httpGet"` |  |
 | bizEcosystemLogicProxy.statefulset.replicaCount | int | `1` |  |
 | bizEcosystemLogicProxy.statefulset.revisionHistoryLimit | int | `3` |  |
+| bizEcosystemLogicProxy.statefulset.startupProbe.enabled | bool | `false` | should the startup probe be configured |
+| bizEcosystemLogicProxy.statefulset.startupProbe.exec.command | list | `[]` |  |
+| bizEcosystemLogicProxy.statefulset.startupProbe.failureThreshold | int | `24` |  |
+| bizEcosystemLogicProxy.statefulset.startupProbe.grpc.port | string | `""` |  |
+| bizEcosystemLogicProxy.statefulset.startupProbe.grpc.service | string | `""` |  |
+| bizEcosystemLogicProxy.statefulset.startupProbe.httpGet.httpHeaders | list | `[]` |  |
+| bizEcosystemLogicProxy.statefulset.startupProbe.httpGet.path | string | `"/version"` |  |
+| bizEcosystemLogicProxy.statefulset.startupProbe.httpGet.port | string | `""` |  |
+| bizEcosystemLogicProxy.statefulset.startupProbe.httpGet.scheme | string | `"HTTP"` |  |
+| bizEcosystemLogicProxy.statefulset.startupProbe.periodSeconds | int | `5` |  |
+| bizEcosystemLogicProxy.statefulset.startupProbe.tcpSocket.port | string | `""` |  |
+| bizEcosystemLogicProxy.statefulset.startupProbe.timeoutSeconds | int | `5` |  |
+| bizEcosystemLogicProxy.statefulset.startupProbe.type | string | `"httpGet"` |  |
 | bizEcosystemLogicProxy.statefulset.tolerations | list | `[]` |  |
 | bizEcosystemLogicProxy.statefulset.topologySpreadConstraints | list | `[]` | topology spread constraints template ref: https://kubernetes.io/docs/concepts/scheduling-eviction/topology-spread-constraints/ |
 | bizEcosystemLogicProxy.statefulset.updateStrategy.type | string | `"RollingUpdate"` |  |
