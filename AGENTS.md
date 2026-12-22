@@ -173,23 +173,22 @@ Version bump and publishing use the reusable workflows of
 - Optional values are gated with a doubled `{{- if X }}{{- with X }}`. That drops booleans set to
   `false`. For an optional bool, gate on definedness:
   `and (not (kindIs "invalid" $v)) (ne (toString $v) "")`.
-- `MICRONAUT_ENVIRONMENTS` is chart-rendered: `redis` or `in-memory` from `redis.enabled`.
+- `MICRONAUT_ENVIRONMENTS` is chart-rendered by `tmforum.micronautEnvironments`: the cache environment
+  (`redis` or `in-memory` from `redis.enabled`), then the storage backend, then
+  `defaultConfig.environments`, deduplicated.
+- Storage backend: `defaultConfig.storageBackend`, default `scorpio`, overridable per entry of `apis[]`,
+  resolved by `tmforum.storage.backend`. It `fail`s on an unknown backend and when
+  `defaultConfig.environments` names a different one. `postgresql` suppresses the broker env
+  (`MICRONAUT_HTTP_SERVICES_{READ_TIMEOUT,NGSI_*,NGSIHEALTH_*}`, `ENDPOINTS_HEALTH_BROKER_*`) and renders
+  `tmforum.postgresql.env` instead (`POSTGRES_*`, `TMFORUM_OUTBOX_LEASE`; password and optionally user from
+  `postgresql.existingSecret`). `storageBackend: ""` names none, the pre-0.21.0 render. Naming a backend
+  activates the app's profile for it, so `scorpio` brings its query dialect, which on Scorpio < 6 needs
+  `defaultConfig.replaceOnUpdate: false` - that profile is in 2.x images too.
+- Env entries from a values tree come from `tmforum.env.fromPaths` (dotted path -> env name, unset leaves
+  skipped, `false` rendered, whole floats as integers, optional `secretKeyRef` group); `accessPolicy` and
+  `postgresql` both use it.
+- Render tests: `bash scripts/test-tm-forum-api.sh` checks the fixtures in `charts/tm-forum-api/ci/`
+  against an expectations table and the `fail` messages; CI runs it in `check.yml`.
 - `CHANGELOG.md` is hand-written, one `## <version>` section per release.
 - The app's config classes live upstream in FIWARE/tmforum-api, e.g.
   `access-policy/src/main/java/org/fiware/tmforum/accesspolicy/AccessPolicyProperties.java`.
-
-## In-flight: TMForum storage backend (ticket 220)
-> Temporary section. Step 4 of `IMPLEMENTATION_PLAN.md` folds the durable facts into
-> "tm-forum-api specifics" and deletes it.
-
-- Ticket 218 shipped as chart `0.20.1`, although its CHANGELOG heading says `0.21.0`. This
-  ticket bumps `0.20.1` → `0.21.0` (label `minor`).
-- tmforum-api 3.x stores data in exactly one backend, the Micronaut env `postgresql` (app
-  default), `orion-ld` or `scorpio`. It aborts when two are named, or when none is named and
-  `MICRONAUT_HTTP_SERVICES_NGSI_URL` differs from `http://localhost:1026`.
-- Postgres env (upstream `storage-postgresql/README.md`): `POSTGRES_{HOST,PORT,DB,USER,PASSWORD}`,
-  `POSTGRES_POOL_{INITIAL_SIZE,MAX_SIZE,MAX_ACQUIRE_TIME,MAX_CREATE_CONNECTION_TIME}` (ISO-8601),
-  `POSTGRES_STATEMENT_TIMEOUT` (ms).
-- New keys: `defaultConfig.storageBackend` and `defaultConfig.postgresql`, both overridable per
-  entry of `apis[]`. Any values file that does not set `storageBackend` must render
-  byte-identically to `main`.
