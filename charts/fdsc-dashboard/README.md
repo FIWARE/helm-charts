@@ -1,6 +1,6 @@
 # fdsc-dashboard
 
-![Version: 0.7.0](https://img.shields.io/badge/Version-0.7.0-informational?style=flat-square) ![AppVersion: 0.6.6](https://img.shields.io/badge/AppVersion-0.6.6-informational?style=flat-square)
+![Version: 0.7.1](https://img.shields.io/badge/Version-0.7.1-informational?style=flat-square) ![AppVersion: 0.6.6](https://img.shields.io/badge/AppVersion-0.6.6-informational?style=flat-square)
 
 A Helm chart for running the fdsc-dashboard on kubernetes.
 
@@ -33,8 +33,11 @@ Kubernetes: `>= 1.19-0`
 | apiUrls.odrl | string | `""` | URL of the ODRL PAP (VITE_ODRL_URL) |
 | apiUrls.til | string | `""` | URL of the Trusted Issuer List |
 | apiUrls.tir | string | `""` | URL of the Trusted Issuer Registry (VITE_TIR_URL) |
-| apisix | object | `{"adminKey":null,"dashboardUrl":"http://apisix-admin:9180/ui","enabled":false}` | configuration of apisix to be included into the dashboard |
+| apisix | object | `{"adminKey":null,"adminKeySecret":{"key":"admin","name":""},"dashboardUrl":"http://apisix-admin:9180/ui","enabled":false}` | configuration of apisix to be included into the dashboard |
 | apisix.adminKey | string | `nil` | token to be used for accessing the apisix apis(X-API-KEY) |
+| apisix.adminKeySecret | object | `{"key":"admin","name":""}` | read the token from an existing Secret instead of `adminKey`, which is then ignored |
+| apisix.adminKeySecret.key | string | `"admin"` | key of the Secret that holds the token |
+| apisix.adminKeySecret.name | string | `""` | name of the Secret |
 | apisix.dashboardUrl | string | `"http://apisix-admin:9180/ui"` | url of the apisix dashboard ui |
 | apisix.enabled | bool | `false` | should apisix inclusion be enabled |
 | auth.config | object | `{"providers":[]}` | raw OIDC providers configuration, rendered as JSON into the chart's Secret when `existingSecret` is empty. Default: auth disabled (no providers). See upstream docs for the full schema. |

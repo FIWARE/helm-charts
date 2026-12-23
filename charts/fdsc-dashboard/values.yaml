@@ -151,6 +151,12 @@ apisix:
   dashboardUrl: http://apisix-admin:9180/ui
   # -- token to be used for accessing the apisix apis(X-API-KEY)
   adminKey: 
+  # -- read the token from an existing Secret instead of `adminKey`, which is then ignored
+  adminKeySecret:
+    # -- name of the Secret
+    name: ""
+    # -- key of the Secret that holds the token
+    key: admin
 
 # -- configuration of grafana dashboard(s) to be included in the dashboard
 grafana:
