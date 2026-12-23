@@ -94,7 +94,14 @@ spec:
             - name: APISIX_DASHBOARD_URL
               value: {{ .Values.apisix.dashboardUrl }}
             - name: APISIX_ADMIN_API_KEY
+              {{- if .Values.apisix.adminKeySecret.name }}
+              valueFrom:
+                secretKeyRef:
+                  name: {{ .Values.apisix.adminKeySecret.name | quote }}
+                  key: {{ .Values.apisix.adminKeySecret.key | default "admin" | quote }}
+              {{- else }}
               value: {{ .Values.apisix.adminKey }}
+              {{- end }}
             {{- end }}
             {{- if .Values.grafana.enabled }}
             - name: GRAFANA_URL
